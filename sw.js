@@ -2,7 +2,9 @@
    FLOWRA — service worker
    Offline-first shell. Health records never leave the device.
    ============================================================ */
-const VERSION = 'flowra-v2.0.0';
+// Cache key, not the app version: date-stamp it whenever the shipped files change so
+// every client picks up the new build. (Deliberately decoupled from package.json.)
+const VERSION = 'flowra-2026-12-01';
 const CORE = [
   './',
   './index.html',

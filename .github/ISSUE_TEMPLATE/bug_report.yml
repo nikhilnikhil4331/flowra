@@ -1,0 +1,44 @@
+name: Bug report
+description: Something in Flowra behaves wrongly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not paste real cycle data, screenshots of your records, or personal
+        health details. A description of the behaviour is enough.
+  - type: input
+    id: screen
+    attributes:
+      label: Where
+      description: Which screen or sheet (e.g. Home ring, Log sheet, Settings)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did
+      placeholder: |
+        1. Opened the log sheet
+        2. Chose Heavy flow
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Browser and version
+      placeholder: Safari 18.2 on iOS 18.2, installed to home screen
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before posting
+      options:
+        - label: This is not a medical question (see docs/LIMITATIONS.md)
+          required: true

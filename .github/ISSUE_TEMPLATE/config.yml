@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Limit of what Flowra claims
+    url: https://github.com/nikhilnikhil4331/flowra/blob/main/docs/LIMITATIONS.md
+    about: Read this first — sync, push, app lock and language switching are known gaps.

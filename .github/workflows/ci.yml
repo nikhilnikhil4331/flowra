@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'arena/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Tests (node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Engine tests
+        run: node --test tests/cycle.test.mjs
+
+      - name: CSS structure
+        run: node tools/css-check.mjs
+
+      - name: Install the DOM test dependency
+        run: npm install --no-audit --no-fund
+
+      - name: DOM smoke test
+        run: node tools/smoke-dom.mjs
+
+      - name: Assets and links resolve
+        run: |
+          set -e
+          for f in index.html css/tokens.css css/ui.css css/editorial.css \
+                   js/cycle.js js/store.js js/ui.js js/main.js \
+                   manifest.webmanifest sw.js icons/icon-192.png icons/icon-512.png; do
+            test -f "$f" || { echo "missing $f"; exit 1; }
+          done
+          echo "all shipped files present"

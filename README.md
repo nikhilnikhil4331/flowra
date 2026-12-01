@@ -1,101 +1,139 @@
 # Flowra
 
-A calm, private cycle tracker. Neumorphic app shell, editorial onboarding, all data
-on your device.
+**A calm, private cycle tracker.** Neumorphic app shell, editorial onboarding, and every
+record kept on your own device — no account, no server, no tracking.
+
+[![CI](https://github.com/nikhilnikhil4331/flowra/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nikhilnikhil4331/flowra/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3B3B33.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-2.0.0-EA0A6D.svg)](CHANGELOG.md)
+[![Installable PWA](https://img.shields.io/badge/PWA-installable-F0F0F2.svg)](manifest.webmanifest)
+
+![Flowra screens](shots/flowra-ui-board.png)
+
+Eight screens, one light palette: onboarding, baseline, today, calendar, log sheet, care
+guide, insights, profile. *(These are design renders produced from the app's own tokens,
+not browser screenshots — see [docs/REDESIGN.md](docs/REDESIGN.md).)*
 
 Flowra 2.0 replaced the previous "life dashboard" build with a menstrual-cycle and
 wellness app. The old app is **not deleted** — it still ships as `life.html` and is
 linked from *Settings → Life & routines*.
 
+## What it does
+
+- **Today** — a cycle ring that shows recorded days filled, predicted days dashed and
+  fertile days as dots, a seven-day strip, an animated mood rail and three info rows.
+  Nothing is ever filled in on your behalf.
+- **Log** — period start/end, flow, symptoms, mood, water, sleep, energy and a private
+  note, in one bottom sheet.
+- **Calendar** — the same honesty at month scale; tap a day to read or log it.
+- **Insights** — averages, variation and cycle history, only from what you recorded.
+- **Care guide** — what helps on a heavy-pain or heavy-bleeding day, plus the red flags
+  that mean "see someone". Comfort information, never a diagnosis.
+- **Feel** — soft neumorphic surfaces, tones and haptics on logging (both optional), and
+  five animated mood faces drawn as inline SVG — no GIFs, no image requests.
+
+## Install it like an app
+
+Flowra is a standard PWA: no build step, no package manager needed to run it.
+
+```bash
+git clone https://github.com/nikhilnikhil4331/flowra.git
+cd flowra
+python3 -m http.server 5173     # or: npm run serve
+# open http://localhost:5173
+```
+
+Then use the browser's **Install app / Add to Home Screen**. The manifest, maskable
+icons and a service-worker cache are already in place, so it opens offline afterwards.
+
+`http(s)://` is required for the service worker and manifest; everything else also works
+from `file://`, where the worker is skipped and account hashing falls back to a
+non-crypto hash.
+
+## Verify it
+
+```bash
+npm test              # 19 cycle-engine tests, zero dependencies
+npm run lint:css      # balanced CSS, no orphan declarations
+npm install           # jsdom, only for the DOM test
+npm run test:dom      # 96 checks against the real markup
+npm run check         # all three
+```
+
+The DOM smoke test boots the real `index.html` in jsdom and walks onboarding → auth skip
+→ home → mood rail → log sheet (flow, symptoms, mood, water, sleep, energy, note) → save
+→ calendar navigation and period start/end → insights → settings (light lock, sounds,
+haptics, notification state) → the animated faces → the care guide, opened both from
+Settings and from the heavy-day hint. CI runs everything on Node 20 and 22.
+
+## Privacy
+
+- One JSON document in `localStorage` under `flowra.v2`. The previous app's `flowra.v1`
+  document is never read or written.
+- Accounts are optional and local only: email + salted SHA-256 hash via WebCrypto. No
+  server, no password reset, no sync in this build.
+- Export: *Settings → Export my data* writes a plain JSON file. *Delete all records*
+  wipes the device copy.
+- No analytics, no third-party script other than the Google Fonts stylesheet.
+
+## Project layout
+
 ```
 flowra/
-├── index.html               new app: splash, onboarding, auth, home, calendar, insights, settings
+├── index.html               the app: splash, onboarding, auth, home, calendar, insights, settings
 ├── life.html                the previous Flowra (tasks, habits, focus timer, journal) — kept as-is
 ├── manifest.webmanifest     PWA manifest
 ├── sw.js                    offline cache (shell + assets)
-├── icons/                   app icons (SVG source + PNG exports)
+├── icons/                   app icons (SVG source + PNG exports, incl. maskable)
 ├── css/
-│   ├── tokens.css           palette, surfaces, shadows, type, motion, reduced motion
+│   ├── tokens.css           palette, surfaces, shadows, type, motion
 │   ├── editorial.css        splash / onboarding / auth (paper, sage, serif)
-│   ├── ui.css               app UI, component library, motion library, responsive rules
+│   ├── ui.css               app UI, component library, motion, responsive rules
 │   └── style.css            legacy styles for life.html
 ├── js/
 │   ├── cycle.js             cycle engine — no DOM, unit tested
 │   ├── store.js             local-first persistence + local account
-│   ├── ui.js                rendering, interaction, sheets, toasts
+│   ├── ui.js                rendering, interaction, sheets, toasts, sound, care guide
 │   ├── main.js              boot, onboarding machine, auth, routing
 │   └── app.js               legacy logic for life.html
 ├── tests/cycle.test.mjs     19 engine tests (node --test, no dependencies)
 ├── tools/
-│   ├── smoke-dom.mjs        67-check DOM smoke test (optional, needs jsdom)
+│   ├── smoke-dom.mjs        96-check DOM smoke test (needs jsdom)
+│   ├── css-check.mjs        structural CSS check
+│   ├── mockups/             render generators for shots/*.png
 │   └── make_report_pdf.py   generator for the old Flowra-Report.pdf
+├── shots/                   design renders + overview board
 ├── docs/
 │   ├── REDESIGN.md          what changed, why, and what was verified
 │   ├── LIMITATIONS.md       honest list of gaps and medical/safety boundaries
 │   └── COMPONENTS.md        component library reference
-├── REPORT.md                earlier written analysis (kept for reference)
-└── Flowra-Report.pdf        earlier 18-page report (kept for reference)
+├── .github/                 CI, Pages deploy, issue and PR templates, dependabot
+├── CHANGELOG.md             what shipped, per version
+├── CONTRIBUTING.md          run, check, and the house rules
+└── SECURITY.md              what is stored and what is out of scope
 ```
 
-## Run it
+## Deploy
 
-No build step, no dependencies, no CDN.
+`.github/workflows/pages.yml` publishes the static site to GitHub Pages on every push to
+`main`: enable **Settings → Pages → Source: GitHub Actions** once and the app is live at
+`https://nikhilnikhil4331.github.io/flowra/`.
 
-```bash
-cd flowra
-python3 -m http.server 5173
-# open http://localhost:5173
-```
+Any static host works the same way — the repo root *is* the site. On Vercel: import the
+repository, framework preset **Other**, no build command, output directory `/`.
 
-The service worker and manifest need `http(s)://`. Everything else also works from
-`file://`; in that mode the service worker is skipped and account hashing falls back
-to a non-crypto hash.
+## Contributing
 
-## Tests
-
-```bash
-node --test tests/cycle.test.mjs     # 19 engine tests, zero dependencies
-npm i --no-save jsdom
-node tools/smoke-dom.mjs             # 94 UI checks in a simulated DOM
-node tools/css-check.mjs             # balanced CSS + no orphan declarations
-```
-
-The DOM smoke test drives the real UI: onboarding → auth skip → home → mood slider →
-log sheet (flow, symptoms, mood, water, sleep, energy, note) → save → calendar month
-navigation and period start/end → insights → settings (light lock, sound, haptics,
-notifications) → the animated mood faces → the care guide, opened from both Settings
-and the heavy-day hint in the log sheet.
-
-## Data
-
-- One JSON document in `localStorage` under `flowra.v2`. The previous app's
-  `flowra.v1` document is never read or written by the new app.
-- Accounts (optional) are local only: email + salted SHA-256 hash via WebCrypto.
-  There is no server, no password reset, and no sync in this build.
-- Export: settings → *Export my data* produces a plain JSON file.
-- Delete: settings → *Delete all records* wipes the document from the device.
-
-## Using it
-
-1. Onboarding asks for an optional last period date and cycle length; "I don't know /
-   irregular" is a first-class answer.
-2. Home shows the ring for the selected day, a 7-day strip, the mood slider and
-   three info rows.
-3. The `+` on the ring opens the log sheet: period start/end, flow, symptoms, mood,
-   water, sleep, energy, private note.
-4. Calendar: recorded days are filled, predicted days are dashed outlines, fertile
-   estimates are blossom dots; tap a day to read or log it.
-5. Insights only ever reports what is recorded — averages appear once real gaps exist.
-6. Mood is a five-face rail that animates in place (SVG + CSS, no GIF) and previews your
-   pick in the sheet; *Reduce motion* freezes it.
-7. *What helps when it hurts* (Settings, or the hint that appears on a heavy or crampy
-   day) is a short comfort guide with a red-flag list — clearly labelled as information,
-   not medical advice.
-8. Reminders, soft sounds and haptics are opt-in switches; notifications show the real
-   browser permission state and a test button instead of a promise.
+Read [CONTRIBUTING.md](CONTRIBUTING.md). Short version: light palette only, no invented
+data, health copy stays non-medical, motion respects *Reduce motion*, and
+`npm run check` must pass.
 
 ## Safety
 
-Flowra is a personal tracker, not a diagnostic tool or a contraceptive. Predictions
-are estimates from your own records and are labelled as such. See
-[docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+Flowra is a personal tracker, not a diagnostic tool or a contraceptive. Predictions are
+estimates from your own records and are labelled as such. The care guide is comfort
+information and says so on screen. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Flowra contributors. Not medical advice, not a medical device.

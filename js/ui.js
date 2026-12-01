@@ -87,6 +87,7 @@
     };
 
     renderFaces();
+    bindInstall();
     bindGlobal();
     bindSheet();
     bindMood();
@@ -127,6 +128,38 @@
       try { navigator.vibrate(ms || 8); } catch (e) { /* ignore */ }
     }
 }
+
+  /* --- install prompt: only offered when the browser actually offers it ---- */
+  let deferredInstall = null;
+
+  function bindInstall() {
+    global.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstall = e;
+      const row = $('#installRow');
+      if (row) row.hidden = false;
+    });
+    global.addEventListener('appinstalled', () => {
+      deferredInstall = null;
+      const row = $('#installRow');
+      if (row) row.hidden = true;
+      toast('Installed — Flowra now opens offline');
+    });
+  }
+
+  function promptInstall() {
+    const row = $('#installRow');
+    if (!deferredInstall) {
+      toast('Use your browser menu → Install app / Add to Home Screen');
+      return;
+    }
+    deferredInstall.prompt();
+    const done = deferredInstall.userChoice;
+    deferredInstall = null;
+    if (done && done.then) {
+      done.then(() => { if (row) row.hidden = true; }).catch(() => {});
+    }
+  }
 
   /* --- soft sound: tiny WebAudio blips, created on the first gesture -------- */
   const SOUND = {
@@ -1181,6 +1214,7 @@
           return;
         }
         if (act === 'test-notification') { sendTestNotification(); renderNotifyStatus(); return; }
+        if (act === 'install-app') { promptInstall(); return; }
         if (act === 'open-care') { openCare(e.target.closest('[data-care-kind]')?.dataset.careKind); return; }
         if (act === 'close-care') { closeCare(); return; }
         if (act === 'delete-data') { confirmDelete(); return; }

@@ -278,6 +278,8 @@ check('notification plan stays discreet', () => {
   return true;
 });
 check('note: notifyPlan names triggers discreetly', () => $('#notifyPlan').textContent.trim().length > 10);
+check('install row stays hidden until the browser offers it', () => $('#installRow').hidden === true);
+check('version row names the release', () => /2\.0\.0/.test($('#page-settings').textContent));
 
 click($('[data-act="toggle-fertile"]'));
 await wait(60);
