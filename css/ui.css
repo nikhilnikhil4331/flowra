@@ -141,18 +141,29 @@
 
 .ring-svg { width: 100%; height: 100%; overflow: visible; }
 
+.ring-outer {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 36;
+}
 .ring-track {
   fill: none;
   stroke: url(#trackGrad);
-  stroke-width: 30;
+  stroke-width: 24;
 }
-.ring-track-inner {
+.ring-sh-dark  { flood-color: var(--sh-dark);  flood-opacity: .95; }
+.ring-sh-light { flood-color: var(--sh-light); flood-opacity: .95; }
+[data-theme="dark"] .ring-sh-dark  { flood-color: #141519; flood-opacity: .95; }
+[data-theme="dark"] .ring-sh-light { flood-color: #34383E; flood-opacity: .85; }
+
+/* bevel lines that read as the lip of the groove */
+.ring-bevel {
   fill: none;
-  stroke: rgba(255, 255, 255, .85);
-  stroke-width: 1.4;
-  opacity: .8;
+  stroke: rgba(255, 255, 255, .9);
+  stroke-width: 1.1;
+  opacity: .85;
 }
-[data-theme="dark"] .ring-track-inner { stroke: rgba(255,255,255,.10); opacity: 1; }
+[data-theme="dark"] .ring-bevel { stroke: rgba(255, 255, 255, .07); opacity: 1; }
 
 .ring-seg {
   fill: none;

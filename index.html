@@ -421,8 +421,15 @@
               <stop offset="0" stop-color="#FBC0DE"/>
               <stop offset="1" stop-color="#F59ACB"/>
             </linearGradient>
+            <filter id="ringDepth" x="-25%" y="-25%" width="150%" height="150%">
+              <feDropShadow class="ring-sh-dark" dx="4" dy="5" stdDeviation="5"/>
+              <feDropShadow class="ring-sh-light" dx="-4" dy="-5" stdDeviation="5"/>
+            </filter>
           </defs>
+          <circle class="ring-outer" cx="130" cy="130" r="104" filter="url(#ringDepth)"/>
           <circle class="ring-track" cx="130" cy="130" r="104"/>
+          <circle class="ring-bevel" cx="130" cy="130" r="92"/>
+          <circle class="ring-bevel" cx="130" cy="130" r="116"/>
           <circle class="ring-track-inner" cx="130" cy="130" r="88.5"/>
           <circle class="ring-track-inner" cx="130" cy="130" r="119.5" opacity=".5"/>
           <g transform="rotate(-90 130 130)">
