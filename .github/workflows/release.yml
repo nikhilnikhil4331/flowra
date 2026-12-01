@@ -1,0 +1,106 @@
+name: Release
+
+# Push a tag like `v2.0.1` and this builds the download, verifies it, and publishes
+# the release with the matching CHANGELOG section as its notes.
+#
+#   git tag -a v2.1.0 -m "Flowra 2.1.0" && git push origin v2.1.0
+#
+# Re-running for an existing tag is safe: it re-uploads the assets instead of failing.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to (re)publish, e.g. v2.0.1
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Resolve the tag
+        id: tag
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify the build
+        run: |
+          node --test tests/cycle.test.mjs
+          node tools/css-check.mjs
+
+      - name: Pack the app
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          NAME="flowra-$VERSION"
+          rm -rf dist && mkdir -p "dist/$NAME"
+          cp -r index.html life.html manifest.webmanifest sw.js README.md LICENSE CHANGELOG.md \
+                css js icons docs "dist/$NAME/"
+          cat > "dist/$NAME/START-HERE.txt" <<TXT
+          Flowra $VERSION — start here
+          ===========================
+
+          1. Unzip this folder somewhere you can keep it.
+          2. In a terminal inside the folder, run:   python3 -m http.server 5173
+          3. Open http://localhost:5173, then use Install app / Add to Home Screen.
+
+          No build step, no dependencies, no account, no server. Everything you log stays
+          in this browser's storage on this device. Export from Settings any time.
+
+          Flowra is a personal tracker: estimates are not contraception and nothing here
+          is medical advice. See docs/LIMITATIONS.md.
+          TXT
+          (cd dist && zip -qr "$NAME.zip" "$NAME")
+          unzip -l "dist/$NAME.zip" | tail -1
+          ls -lh "dist/$NAME.zip"
+
+      - name: Collect release notes
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          awk -v v="[$VERSION]" '
+            index($0, "## " v) == 1 { on = 1; print; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > /tmp/notes.md
+          if [ ! -s /tmp/notes.md ]; then
+            echo "No CHANGELOG entry for $VERSION — the release will use generated notes." >&2
+          fi
+          cat /tmp/notes.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          ASSETS=("dist/flowra-$VERSION.zip" "shots/flowra-ui-board.png" "shots/care.png")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG exists — uploading assets."
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+            [ -s /tmp/notes.md ] && gh release edit "$TAG" --notes-file /tmp/notes.md
+          elif [ -s /tmp/notes.md ]; then
+            gh release create "$TAG" --title "Flowra $VERSION" \
+              --notes-file /tmp/notes.md "${ASSETS[@]}"
+          else
+            gh release create "$TAG" --title "Flowra $VERSION" \
+              --generate-notes "${ASSETS[@]}"
+          fi
+          gh release view "$TAG" --json url,assets --jq '.url, (.assets[] | "\(.name) \(.size) bytes")'

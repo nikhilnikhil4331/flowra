@@ -4,6 +4,24 @@ All notable changes to Flowra are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] — 2026-12-01
+
+Packaging release. The app itself is unchanged from 2.0.0 — this is the version that
+finally ships as a download.
+
+### Added
+- **`Release` workflow.** Pushing a `v*` tag verifies the build (engine tests + CSS
+  check), packs the static app into `flowra-<version>.zip`, and publishes it with the
+  matching `CHANGELOG.md` section as the release notes.
+- Every release carries the zip, the overview board and the care-guide render.
+
+### Fixed
+- The Pages job no longer leaves a red X on `main` before Pages is switched on: it asks
+  the Pages API first and skips quietly until someone enables it.
+- `LICENSE` is plain MIT so GitHub detects the licence; the “not a medical device” note
+  moved to `docs/LIMITATIONS.md`.
+- CI runs the DOM smoke test only on Node 22, the first line that jsdom 31 supports.
+
 ## [2.0.0] — 2026-12-01
 
 The rebuild. Flowra went from a life-dashboard with a health label to a cycle tracker

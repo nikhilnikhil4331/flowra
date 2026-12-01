@@ -1,6 +1,6 @@
 {
   "name": "flowra",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "Flowra — a calm, private, local-first cycle tracker. Neumorphic PWA, no server, no account required.",
   "homepage": "https://github.com/nikhilnikhil4331/flowra#readme",
@@ -12,7 +12,14 @@
     "url": "https://github.com/nikhilnikhil4331/flowra/issues"
   },
   "license": "MIT",
-  "keywords": ["cycle-tracker", "period-tracker", "pwa", "local-first", "neumorphism", "health"],
+  "keywords": [
+    "cycle-tracker",
+    "period-tracker",
+    "pwa",
+    "local-first",
+    "neumorphism",
+    "health"
+  ],
   "scripts": {
     "start": "python3 -m http.server 5173 --bind 0.0.0.0",
     "serve": "python3 -m http.server 5173 --bind 0.0.0.0",
