@@ -34,6 +34,8 @@ linked from *Settings → Life & routines*.
 
 ## Install it on a phone
 
+![Flowra for Android](shots/android-app.png)
+
 **Android APK** — grab `flowra-<version>.apk` from the
 [latest release](https://github.com/nikhilnikhil4331/flowra/releases/latest), open it on
 the phone, allow "install unknown apps" when asked, and install. It is the same app as
