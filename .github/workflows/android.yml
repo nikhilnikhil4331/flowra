@@ -1,0 +1,70 @@
+name: Android
+
+# Builds the installable APK from the same web app that ships as the PWA.
+# The APK is a Capacitor shell around www/ — no separate mobile codebase.
+
+on:
+  push:
+    branches: [main, 'arena/**']
+    paths:
+      - 'android/**'
+      - 'index.html'
+      - 'css/**'
+      - 'js/**'
+      - 'icons/**'
+      - 'capacitor.config.json'
+      - 'tools/build-www.mjs'
+      - 'package.json'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Make sure the SDK has what the project compiles against
+        run: |
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "platform-tools" >/dev/null
+          yes | sdkmanager --licenses >/dev/null || true
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build www/ and sync into the native shell
+        run: npm run android:sync
+
+      - name: Assemble
+        run: |
+          cd android
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Report the artifact
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          ls -lh "$APK"
+          echo "### Flowra APK" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`app-debug.apk\` — $(du -h "$APK" | cut -f1), debug-signed, installable with \"unknown sources\" allowed." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flowra-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
