@@ -225,6 +225,22 @@
     $('#app').hidden = false;
     UI.renderAll();
     go(location.hash ? location.hash.slice(1) : 'home');
+    maybeRemind();
+  }
+
+  /* In-app reminder: no push server exists in this build, so the nudge
+     happens when you open the app — still discreet, still your data. */
+  function maybeRemind() {
+    const state = S.get();
+    if (!state.profile.notifications) return;
+    const today = C.ymd(new Date());
+    const info = C.dayInfo(today, state.periods, state.profile);
+    const days = info.daysToNextPeriod;
+    if (days == null || days < 0 || days > 2) return;
+    const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in 2 days';
+    setTimeout(() => {
+      UI.toast(`Period expected ${when} — log it whenever you are ready.`);
+    }, 1100);
   }
 
   /* ------------------------------------------------------------

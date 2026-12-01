@@ -1,0 +1,58 @@
+# Limitations — read this before judging the build
+
+Written to be accurate rather than flattering.
+
+## Medical / safety boundaries (by design, not by omission)
+
+- Flowra does **not** diagnose anything, and it never will in this form.
+- It does not state a chance of pregnancy, a "safe" day, or a fixed ovulation day.
+  Fertility is shown only as an estimated window, labelled *est.*, drawn from your own
+  recorded cycles.
+- It is **not** a contraceptive and says so in Settings.
+- It gives no medication, dosage or treatment advice.
+- Late periods are flagged as "late", not interpreted. If data is thin, the app says
+  "not enough data" instead of inventing a number.
+- If anything feels off, the app points to a clinician — it does not attempt to answer
+  a medical question.
+
+## Feature gaps in this build
+
+| Area | Status |
+|---|---|
+| Cycle tracking, log sheet, calendar, insights | Working |
+| Water / sleep / energy / mood / symptoms / notes | Working (in the day sheet) |
+| Local account (email + password) | Working, on-device only |
+| Cloud sync | **Not implemented.** No Supabase project is wired in; the store is local-first and single-device. |
+| Password recovery | **Not possible** by design — no server, so the login screen says so instead of faking an email |
+| Push notifications | **Not implemented.** Reminders appear in-app when a period is predicted, because reliable background notifications need a push server. Permission is requested but not used to schedule anything behind your back. |
+| App lock / PIN | **Not implemented.** It is not offered as a dead toggle. |
+| Language switch | English only. The Settings row states this rather than shipping an empty picker. |
+| Routines, focus timer, journal | Live in the preserved `life.html` (Settings → Life & routines), not merged into the new app |
+| Native wrapping (iOS/Android) | Not attempted; the app is a PWA and makes no native claims |
+
+## Verification gaps
+
+- **No rendered screenshots.** The build environment had no browser and blocked the
+  hosts that serve one. All layout verification was static (tokens, structure,
+  computed contrast, DOM behaviour). Visual comparison against reference 02 still
+  needs a human eye or a CI job with Playwright.
+- **jsdom is not a browser.** The 67 UI checks prove wiring, state and rendering, not
+  pixel output. jsdom does not implement layout, so "does it overflow" is checked by
+  reasoning and CSS rules, not measurement.
+- **No real-device pass.** Safe-area insets, iOS scroll bounce, Android back gesture
+  and PWA install flows were written defensively (`env(safe-area-inset-*)`,
+  `100dvh`, `overscroll-behavior`) but not tested on hardware.
+
+## Known rough edges
+
+- The editorial onboarding/auth surface stays cream in dark mode by choice. A user who
+  set dark mode and then deletes their data will see a cream screen before the
+  graphite app returns.
+- The mood slider is vertical on the home column only; the sheet uses chips. That is
+  intentional duplication of the same data, not two sources of truth (both write to
+  `moods[date]`).
+- Cycle history shows up to the last six periods; there is no "show all" view yet.
+- `sw.js` caches aggressively with a version string. Bump `VERSION` when shipping so
+  clients pick up new assets.
+- The old app (`life.html`) has its own storage key and its own reduced-motion
+  handling; it was not refactored, only preserved.

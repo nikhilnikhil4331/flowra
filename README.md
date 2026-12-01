@@ -1,95 +1,91 @@
 # Flowra
 
-**Focus, tasks and habits — all in one flow.**
+A calm, private cycle tracker. Neumorphic app shell, editorial onboarding, all data
+on your device.
 
-A calm, local-first productivity app. Zero dependencies, zero build step, works by opening a file.
+Flowra 2.0 replaced the previous "life dashboard" build with a menstrual-cycle and
+wellness app. The old app is **not deleted** — it still ships as `life.html` and is
+linked from *Settings → Life & routines*.
 
-![status](https://img.shields.io/badge/build-none-brightgreen) ![deps](https://img.shields.io/badge/dependencies-0-blue) ![size](https://img.shields.io/badge/size-88KB-informational)
+```
+flowra/
+├── index.html               new app: splash, onboarding, auth, home, calendar, insights, settings
+├── life.html                the previous Flowra (tasks, habits, focus timer, journal) — kept as-is
+├── manifest.webmanifest     PWA manifest
+├── sw.js                    offline cache (shell + assets)
+├── icons/                   app icons (SVG source + PNG exports)
+├── css/
+│   ├── tokens.css           palette, surfaces, shadows, type, motion, reduced motion
+│   ├── editorial.css        splash / onboarding / auth (paper, sage, serif)
+│   ├── ui.css               app UI, component library, motion library, responsive rules
+│   └── style.css            legacy styles for life.html
+├── js/
+│   ├── cycle.js             cycle engine — no DOM, unit tested
+│   ├── store.js             local-first persistence + theme + local account
+│   ├── ui.js                rendering, interaction, sheets, toasts
+│   ├── main.js              boot, onboarding machine, auth, routing
+│   └── app.js               legacy logic for life.html
+├── tests/cycle.test.mjs     19 engine tests (node --test, no dependencies)
+├── tools/
+│   ├── smoke-dom.mjs        67-check DOM smoke test (optional, needs jsdom)
+│   └── make_report_pdf.py   generator for the old Flowra-Report.pdf
+├── docs/
+│   ├── REDESIGN.md          what changed, why, and what was verified
+│   ├── LIMITATIONS.md       honest list of gaps and medical/safety boundaries
+│   └── COMPONENTS.md        component library reference
+├── REPORT.md                earlier written analysis (kept for reference)
+└── Flowra-Report.pdf        earlier 18-page report (kept for reference)
+```
 
----
+## Run it
 
-## ✨ Features
-
-| Page | What it does |
-|---|---|
-| **Dashboard** | 4 KPI cards, 7-day focus/task chart, today's focus list, habit quick-check, daily quote |
-| **Tasks** | Create, edit, delete, complete · priority · category · due dates with overdue detection · filter · sort · live search |
-| **Focus Timer** | Pomodoro 25 / 5 / 15 · SVG progress ring · task linking · session history · chime · keyboard control |
-| **Habits** | Emoji habits with daily goals · check-in / undo · per-habit streaks · global streak ring · perfect-day confetti |
-| **Journal** | Daily mood + entry · per-date history · timestamps |
-| **Settings** | Dark / light theme · reduce motion · your name · JSON export & import · reset data |
-
-Plus: global keyboard shortcuts, toast feedback, hash routing, full mobile support, `prefers-reduced-motion` support.
-
----
-
-## 🚀 Run
-
-No install, no build.
+No build step, no dependencies, no CDN.
 
 ```bash
+cd flowra
 python3 -m http.server 5173
 # open http://localhost:5173
 ```
 
-Or simply open `index.html` in a browser.
+The service worker and manifest need `http(s)://`. Everything else also works from
+`file://`; in that mode the service worker is skipped and account hashing falls back
+to a non-crypto hash.
 
----
-
-## ⌨️ Shortcuts
-
-| Key | Action |
-|---|---|
-| `1` … `6` | Switch pages |
-| `N` | New task |
-| `Space` | Start / pause timer (on Focus page) |
-| `Esc` | Close dialog / menu |
-
----
-
-## 🗂 Project structure
-
-```
-index.html                  semantic markup · 6 pages · 2 modals
-css/style.css               tokens → layout → components → animations → responsive
-js/app.js                   state · router · timer · charts · confetti · storage
-REPORT.md                   full design & technical analysis (markdown)
-Flowra-Report.pdf           the same report as a designed 18-page PDF
-tools/make_report_pdf.py    regenerates the PDF (reportlab)
-```
-
-## 📄 Report
-
-`Flowra-Report.pdf` — 18 pages, 11 sections: audit of the before-state, what was
-built, the full design system (type, colour, spacing, 14 animations), an honest
-UX review with 15 prioritized weaknesses, technical audit, bugs fixed, P0–P3
-roadmap, 4-week sprint plan, scorecard and verdict. Bookmarks included.
-
-Regenerate it with:
+## Tests
 
 ```bash
-pip install reportlab fonttools
-FONTS_DIR=/path/to/ttf-fonts python tools/make_report_pdf.py Flowra-Report.pdf
+node --test tests/cycle.test.mjs     # 19 engine tests, zero dependencies
+npm i --no-save jsdom
+node tools/smoke-dom.mjs             # 67 UI checks in a simulated DOM
 ```
 
----
+The DOM smoke test drives the real UI: onboarding → auth skip → home → mood slider →
+log sheet (flow, symptoms, mood, water, sleep, energy, note) → save → calendar month
+navigation and period start/end → insights → settings and theme switching.
 
-## 💾 Your data
+## Data
 
-Everything is stored in your browser's `localStorage` — nothing leaves your device.
-Use **Settings → Export JSON** for backups, **Import JSON** to restore.
+- One JSON document in `localStorage` under `flowra.v2`. The previous app's
+  `flowra.v1` document is never read or written by the new app.
+- Accounts (optional) are local only: email + salted SHA-256 hash via WebCrypto.
+  There is no server, no password reset, and no sync in this build.
+- Export: settings → *Export my data* produces a plain JSON file.
+- Delete: settings → *Delete all records* wipes the document from the device.
 
-> Backend sync (accounts, multi-device) is the next milestone — see `REPORT.md` → Roadmap → P0.
+## Using it
 
----
+1. Onboarding asks for an optional last period date and cycle length; "I don't know /
+   irregular" is a first-class answer.
+2. Home shows the ring for the selected day, a 7-day strip, the mood slider and
+   three info rows.
+3. The `+` on the ring opens the log sheet: period start/end, flow, symptoms, mood,
+   water, sleep, energy, private note.
+4. Calendar: recorded days are filled, predicted days are dashed outlines, fertile
+   estimates are blossom dots; tap a day to read or log it.
+5. Insights only ever reports what is recorded — averages appear once real gaps exist.
 
-## 🎨 Design system
+## Safety
 
-- **Type:** Plus Jakarta Sans (display) + Inter (body)
-- **Brand gradient:** `#6D5DF6` → `#00C2A8`
-- **Accents:** amber `#FFB020` (streaks), pink `#FF5C8A` (celebration), red `#FF4D5E` (danger)
-- **Scale:** 4px spacing · 4-step radius ladder · 3-level shadow + violet glow
-- **Themes:** dark (default) and light, both tuned separately
-- **Motion:** 140ms micro-interactions, 260–520ms transitions, bounce easing reserved for achievements only
-
-Full breakdown: [`REPORT.md`](./REPORT.md)
+Flowra is a personal tracker, not a diagnostic tool or a contraceptive. Predictions
+are estimates from your own records and are labelled as such. See
+[docs/LIMITATIONS.md](docs/LIMITATIONS.md).

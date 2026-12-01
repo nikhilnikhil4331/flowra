@@ -133,6 +133,18 @@ click($('#symptomRow [data-symptom="cramps"]'));
 click($('#moodRow [data-sheet-mood="4"]'));
 $('#sheetNote').value = 'Long walk, felt better after.';
 $('#sheetNote').dispatchEvent(new window.Event('input', { bubbles: true }));
+
+// daily wellness
+click($('#wellnessRow [data-water="1"]'));
+click($('#wellnessRow [data-water="1"]'));
+check('water stepper counts up', () => $('#waterCount').textContent.trim() === '2');
+const sleepEl = $('#sleepInput');
+sleepEl.value = '7.5';
+sleepEl.dispatchEvent(new window.Event('input', { bubbles: true }));
+click($('#wellnessRow [data-energy="steady"]'));
+check('energy chip selects', () =>
+  $('#wellnessRow [data-energy="steady"]').classList.contains('is-on'));
+
 click($('[data-act="save-sheet"]'));
 await wait(120);
 
@@ -142,6 +154,25 @@ check('symptom saved', () => (store().symptoms[todayISO] || []).includes('cramps
 check('mood saved from sheet', () => store().moods[todayISO] === 4);
 check('note saved', () => (store().notes[todayISO] || '').startsWith('Long walk'));
 check('calendar dot data marked', () => Boolean(store().moods[todayISO]));
+check('wellness saved with the day', () => {
+  const w = store().wellness[todayISO] || {};
+  return w.water === 2 && w.sleep === 7.5 && w.energy === 'steady';
+});
+
+console.log('\n— keyboard —');
+click($('#ringPlus'));
+await wait(100);
+doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+await wait(120);
+check('Escape closes the sheet', () => $('#sheet').classList.contains('is-open') === false);
+
+const beforeFace = store().moods[todayISO];
+const track = $('#moodTrack');
+track.focus();
+track.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+await wait(60);
+check('arrow keys move the mood slider', () => store().moods[todayISO] === Math.max(1, beforeFace - 1));
+store().moods[todayISO];
 
 console.log('\n— calendar —');
 click($('.tab[data-nav="calendar"]'));
@@ -193,6 +224,11 @@ console.log('\n— insights —');
 click($('.tab[data-nav="insights"]'));
 await wait(80);
 check('insights page active', () => $('#page-insights').classList.contains('is-active'));
+check('wellness panel built from real entries', () => {
+  const t = ($('#wellnessChart').textContent || '').replace(/\s+/g, ' ');
+  if (!/glasses|sleep|energy/.test(t)) throw new Error('wellness summary missing: ' + t.slice(0, 80));
+  return true;
+});
 check('insights populated from records', () => {
   const t = $('#statGrid').textContent.replace(/\s+/g, ' ').trim();
   if (!t) throw new Error('stat grid is empty');
@@ -253,6 +289,51 @@ check('all svg <use> targets exist', () => {
   if (missing.length) throw new Error('missing symbols: ' + [...new Set(missing)].join(', '));
   return true;
 });
+
+console.log('\n— auth flow (fresh install) —');
+{
+  const b = boot();
+  const w = b.window, d = b.doc;
+  const q = (sel) => d.querySelector(sel);
+  const fire = (el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await wait(2200);
+
+  fire(q('[data-act="skip-onboarding"]'));
+  await wait(80);
+  check('skip lands on the sign-in screen', () =>
+    q('.ed-screen[data-screen="login"]').classList.contains('is-active'));
+
+  fire(q('[data-act="go-signup"]'));
+  await wait(80);
+  check('sign-up screen opens', () =>
+    q('.ed-screen[data-screen="signup"]').classList.contains('is-active'));
+
+  q('#signupName').value = 'Riya';
+  q('#signupEmail').value = 'not-an-email';
+  q('#signupPass').value = 'short';
+  q('#signupForm').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+  await wait(80);
+  check('invalid email is rejected', () =>
+    q('#signupError').textContent.toLowerCase().includes('email') && !q('#signupError').classList.contains('is-hidden'));
+
+  q('#signupEmail').value = 'riya@example.com';
+  q('#signupPass').value = 'correct horse battery';
+  q('#signupForm').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+  await wait(700);
+  check('account created locally', () => {
+    const raw = JSON.parse(w.localStorage.getItem('flowra.v2') || '{}');
+    return raw.account && raw.account.email === 'riya@example.com' && raw.account.hash;
+  });
+  check('no plaintext password stored', () => {
+    const raw = w.localStorage.getItem('flowra.v2') || '';
+    return !raw.includes('correct horse battery');
+  });
+  check('sign-up lands inside the app', () => q('#app').hidden === false);
+  const verified = await w.FlowraStore.verifyAccount('riya@example.com', 'correct horse battery');
+  check('stored hash verifies the passphrase', () => verified === true);
+  const rejected = await w.FlowraStore.verifyAccount('riya@example.com', 'wrong password');
+  check('wrong passphrase is rejected', () => rejected === false);
+}
 
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) {

@@ -105,6 +105,11 @@
     if (!d) return '';
     return d.toLocaleDateString(undefined, opts || { weekday: 'long', day: 'numeric', month: 'long' });
   };
+  const shortDate = (iso) => {
+    const d = C.parseISO(iso);
+    if (!d) return '';
+    return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  };
   const shortRange = (a, b) => {
     const A = C.parseISO(a), B = C.parseISO(b);
     if (!A) return '';
@@ -513,6 +518,10 @@
     if (mood) bits.push(`Mood: ${MOODS[mood].label}`);
     if (flow) bits.push(`Flow: ${flow}`);
     if (syms.length) bits.push(`${syms.length} symptom${syms.length > 1 ? 's' : ''}`);
+    const w = store().wellness[iso] || {};
+    if (w.water) bits.push(`${w.water} glass${w.water > 1 ? 'es' : ''} of water`);
+    if (w.sleep) bits.push(`${w.sleep}h sleep`);
+    if (w.energy) bits.push(`${w.energy} energy`);
     if (note) bits.push('Private note');
 
     if (!bits.length) {
@@ -568,6 +577,36 @@
           <div class="track"><div class="fill" style="width:${(g / max) * 100}%"></div></div>
         </div>`).join('');
       $('#cycleChartNote').textContent = `Shortest ${st.minCycle} · longest ${st.maxCycle} · median ${st.medianCycle} days.`;
+    }
+
+    // wellness — only from days that actually have wellness entries
+    const wEl = $('#wellnessChart');
+    if (wEl) {
+      const keys = Object.keys(store().wellness).sort();
+      const recent = keys.slice(-14);
+      if (!recent.length) {
+        wEl.innerHTML = `<div class="empty"><strong>No wellness entries yet</strong><span>Water, sleep and energy live in the daily log sheet — they appear here once you use them.</span></div>`;
+        $('#wellnessNote').textContent = 'Flowra reports only what you record; nothing is estimated.';
+      } else {
+        const rows = recent.map((iso) => {
+          const w = store().wellness[iso] || {};
+          const bits = [];
+          if (w.water) bits.push(`${w.water} glasses`);
+          if (w.sleep) bits.push(`${w.sleep}h sleep`);
+          if (w.energy) bits.push(`${w.energy} energy`);
+          return `<div class="bar-row">
+            <div class="lbl"><span>${shortDate(iso)}</span><b>${bits.join(' · ')}</b></div>
+          </div>`;
+        }).join('');
+        const withWater = recent.map((iso) => (store().wellness[iso] || {}).water || 0).filter(Boolean);
+        const withSleep = recent.map((iso) => (store().wellness[iso] || {}).sleep || 0).filter(Boolean);
+        const avg = (a) => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1);
+        $('#wellnessNote').textContent =
+          `${recent.length} day${recent.length > 1 ? 's' : ''} logged` +
+          (withWater.length ? ` · water averages ${avg(withWater)} glasses` : '') +
+          (withSleep.length ? ` · sleep averages ${avg(withSleep)} hours` : '') + '.';
+        wEl.innerHTML = rows;
+      }
     }
 
     // symptoms
@@ -662,7 +701,10 @@
       flow: store().flow[date] || null,
       symptoms: [...(store().symptoms[date] || [])],
       mood: store().moods[date] || null,
-      note: store().notes[date] || ''
+      note: store().notes[date] || '',
+      water: (store().wellness[date] || {}).water || 0,
+      sleep: (store().wellness[date] || {}).sleep ?? null,
+      energy: (store().wellness[date] || {}).energy || null
     };
 
     $('#sheetTitle').textContent = isToday(date) ? 'Today' : pretty(date, { day: 'numeric', month: 'long' });
@@ -674,18 +716,32 @@
 
     renderSheetPeriod(rec);
     renderSheetChips();
+    renderSheetWellness();
     $('#sheetNote').value = view.sheetDraft.note;
 
     els.sheet.hidden = false;
     els.scrim.classList.add('is-open');
     requestAnimationFrame(() => els.sheet.classList.add('is-open'));
     document.body.style.overflow = 'hidden';
+
+    // focus handling: the app behind the sheet is inert while it is open
+    view.lastFocus = document.activeElement;
+    const appEl = document.getElementById('app');
+    if (appEl) appEl.setAttribute('inert', '');
+    const first = els.sheet.querySelector('.sheet-close');
+    if (first) first.focus({ preventScroll: true });
   }
 
   function closeSheet() {
     els.sheet.classList.remove('is-open');
     els.scrim.classList.remove('is-open');
     document.body.style.overflow = '';
+    const appEl = document.getElementById('app');
+    if (appEl) appEl.removeAttribute('inert');
+    if (view.lastFocus && document.contains(view.lastFocus)) {
+      try { view.lastFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    }
+    view.lastFocus = null;
     setTimeout(() => { els.sheet.hidden = true; }, 300);
   }
 
@@ -732,6 +788,45 @@
       </button>`).join('');
   }
 
+  const ENERGY = [
+    { key: 'low', label: 'Low' },
+    { key: 'steady', label: 'Steady' },
+    { key: 'high', label: 'High' }
+  ];
+
+  function renderSheetWellness() {
+    const d = view.sheetDraft;
+    const box = $('#wellnessRow');
+    const sleepVal = d.sleep == null ? '' : String(d.sleep);
+    box.innerHTML = `
+      <div class="well-item">
+        <span class="well-k">Water</span>
+        <div class="stepper" role="group" aria-label="Glasses of water">
+          <button type="button" data-water="-1" aria-label="One glass less" ${d.water ? '' : 'disabled'}>
+            <svg width="13" height="13"><use href="#i-minus"/></svg>
+          </button>
+          <span class="well-v num" id="waterCount">${d.water}</span>
+          <button type="button" data-water="1" aria-label="One glass more" ${d.water >= 12 ? 'disabled' : ''}>
+            <svg width="13" height="13"><use href="#i-plus"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="well-item">
+        <span class="well-k">Sleep</span>
+        <label class="sleep-field">
+          <input id="sleepInput" type="number" inputmode="decimal" min="0" max="16" step="0.5"
+                 value="${sleepVal}" placeholder="—" aria-label="Hours of sleep">
+          <span>h</span>
+        </label>
+      </div>
+      <div class="well-item">
+        <span class="well-k">Energy</span>
+        <div class="chip-row" id="energyRow">
+          ${ENERGY.map((e) => `<button type="button" class="chip chip-xs ${d.energy === e.key ? 'is-on' : ''}" data-energy="${e.key}">${e.label}</button>`).join('')}
+        </div>
+      </div>`;
+  }
+
   function saveSheet() {
     const date = view.sheetDate;
     const d = view.sheetDraft;
@@ -740,6 +835,12 @@
       if (d.symptoms.length) s.symptoms[date] = [...d.symptoms]; else delete s.symptoms[date];
       if (d.mood) s.moods[date] = d.mood; else delete s.moods[date];
       if (d.note.trim()) s.notes[date] = d.note.trim().slice(0, 500); else delete s.notes[date];
+
+      const w = {};
+      if (d.water > 0) w.water = d.water;
+      if (d.sleep != null && d.sleep > 0) w.sleep = d.sleep;
+      if (d.energy) w.energy = d.energy;
+      if (Object.keys(w).length) s.wellness[date] = w; else delete s.wellness[date];
     });
     closeSheet();
     renderAll();
@@ -753,12 +854,14 @@
       flow: store().flow[date],
       symptoms: store().symptoms[date],
       mood: store().moods[date],
-      note: store().notes[date]
+      note: store().notes[date],
+      wellness: store().wellness[date]
     };
     S.update((s) => {
       delete s.flow[date]; delete s.symptoms[date]; delete s.moods[date]; delete s.notes[date];
+      delete s.wellness[date];
     });
-    view.sheetDraft = { flow: null, symptoms: [], mood: null, note: '' };
+    view.sheetDraft = { flow: null, symptoms: [], mood: null, note: '', water: 0, sleep: null, energy: null };
     renderSheetChips();
     $('#sheetNote').value = '';
     renderAll();
@@ -808,6 +911,31 @@
     });
 
     $('#sheetNote').addEventListener('input', (e) => { view.sheetDraft.note = e.target.value; });
+
+    $('#wellnessRow').addEventListener('click', (e) => {
+      const step = e.target.closest('[data-water]');
+      if (step) {
+        const d = view.sheetDraft;
+        d.water = C.clamp(d.water + Number(step.dataset.water), 0, 12);
+        renderSheetWellness();
+        haptic(4);
+        return;
+      }
+      const energy = e.target.closest('[data-energy]');
+      if (energy) {
+        const d = view.sheetDraft;
+        d.energy = d.energy === energy.dataset.energy ? null : energy.dataset.energy;
+        renderSheetWellness();
+        return;
+      }
+    });
+
+    $('#wellnessRow').addEventListener('input', (e) => {
+      if (e.target.id !== 'sleepInput') return;
+      const raw = e.target.value.trim();
+      const n = raw === '' ? null : Number(raw);
+      view.sheetDraft.sleep = (n == null || Number.isNaN(n)) ? null : C.clamp(n, 0, 16);
+    });
 
     $('#periodActions').addEventListener('click', (e) => {
       const b = e.target.closest('[data-sheet-act]');

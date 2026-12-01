@@ -28,6 +28,7 @@
     flow: {},
     symptoms: {},
     notes: {},
+    wellness: {},                  // { 'YYYY-MM-DD': { water, sleep, energy } }
     meta: { onboarded: false, seed: false }
   });
 
@@ -66,6 +67,7 @@
     out.flow = data.flow || {};
     out.symptoms = data.symptoms || {};
     out.notes = data.notes || {};
+    out.wellness = data.wellness || {};
     return out;
   }
 
