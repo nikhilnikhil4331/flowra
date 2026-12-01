@@ -4,6 +4,42 @@ All notable changes to Flowra are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] — 2026-12-01
+
+Mobile flow fix. Skip now means skip: choosing “continue without an account” lands you
+in the app, and every button in the onboarding flow stays reachable on a phone screen.
+
+### Fixed
+- **“Skip” and “Continue without an account” enter the app immediately.** They used to
+  park you on the sign-in screen, which is where the back press then bounced you
+  around. Skip during onboarding goes straight to Home; the account screens are still
+  reachable from the last chapter (“I already have an account on this device”).
+- **The last onboarding chapter and the sign-in screen could be taller than a phone.**
+  The editorial layer never scrolled, so the primary button sat off-screen and taps
+  landed on nothing. Onboarding screens now scroll, the collage keeps a minimum height,
+  short viewports get tighter type, and the sign-in card scrolls from the top instead of
+  clipping its own heading.
+- **The no-account action is the first thing on the sign-in screen** (primary, full
+  width, above the email form) so it can never be below the fold.
+- **Tiny tap targets.** The uppercase “Skip” chip is now a 44 px target.
+- **Entering the app is now atomic.** `showApp()` hides the editorial layer, clears its
+  active screen and re-renders defensively, so a rendering error can no longer leave the
+  app half-mounted without its history guard; a slow device gets a second entry attempt
+  instead of being stranded on onboarding.
+- **Editorial back stack.** Hardware back now walks sign-up → sign-in → last chapter →
+  … instead of jumping straight to the last onboarding screen.
+- **Layers reopened mid-animation.** Closing the log sheet or care guide and reopening it
+  within 300 ms used to leave it hidden; the pending close timer is now cancelled.
+- **Storage failures are reported** instead of silently showing onboarding again on the
+  next launch.
+- Android: `adjustResize` for the keyboard and `windowOptOutEdgeToEdgeEnforcement` so the
+  editorial layer never slides under the status bar on Android 15.
+
+### Notes
+- The DOM smoke test grew to 140 checks: skip-to-app, returning-device launch, the
+  editorial back stack (sign-up → sign-in → chapters → exit) and rapid open/close races.
+- Version 2.2.0 installs over 2.1.x: the APK stays debug-signed with the same key.
+
 ## [2.1.1] — 2026-12-01
 
 Navigation fix. Pressing back after onboarding no longer drops you on the sign-in

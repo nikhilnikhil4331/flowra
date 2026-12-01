@@ -61,7 +61,17 @@
     setScreen(screen);
   }
 
-  function setScreen(name) {
+  /* Which editorial screen is showing, and how we got there — so a back press
+     walks signup → login → baseline → … instead of jumping to the last chapter. */
+  let currentEd = null;
+  let edHistory = [];
+
+  function setScreen(name, opts) {
+    const o = opts || {};
+    if (name !== currentEd) {
+      if (currentEd && o.remember !== false && edHistory.length < 12) edHistory.push(currentEd);
+      currentEd = name;
+    }
     $$('.ed-screen').forEach((s) => {
       const active = s.dataset.screen === name;
       s.classList.toggle('is-active', active);
@@ -99,7 +109,9 @@
       const act = btn.dataset.act;
 
       if (act === 'next') { nextScreen(); return; }
-      if (act === 'skip-onboarding') { setScreen('login'); return; }
+      // Skip means "continue without an account" — go straight into the app,
+      // never park someone on a sign-in wall they did not ask for.
+      if (act === 'skip-onboarding') { finishOnboarding({ withoutAccount: true }); return; }
       if (act === 'go-signup') { setScreen('signup'); return; }
       if (act === 'go-login') { setScreen('login'); return; }
       if (act === 'auth-skip') { finishOnboarding({ withoutAccount: true }); return; }
@@ -210,25 +222,55 @@
       s.meta.onboarded = true;
     });
 
+    // If the WebView refuses to persist (storage blocked), say so instead of
+    // silently showing onboarding again on the next launch.
+    if (S.save && S.save() === false) {
+      UI.toast('This device is blocking local storage — Flowra works, but may not remember you.');
+    }
+
     transitionToApp();
   }
 
   function transitionToApp() {
     const ed = $('#ed');
     ed.classList.add('is-leaving');
-    setTimeout(() => {
+    let entered = false;
+    const enter = () => {
+      if (entered) return;
+      entered = true;
       ed.hidden = true;
       ed.classList.remove('is-leaving');
       showApp();
-    }, 380);
+    };
+    setTimeout(enter, 380);
+    // A slow device or a throttled timer must never strand someone on the
+    // editorial screen — enter anyway, at the latest, a beat later.
+    setTimeout(enter, 1200);
   }
 
   function showApp() {
+    // The app owns the screen from here: the editorial layer cannot be left
+    // mounted behind it, and no screen may stay "active" to pop back later.
+    const ed = $('#ed');
+    if (ed) {
+      ed.hidden = true;
+      ed.classList.remove('is-leaving');
+    }
+    $$('.ed-screen').forEach((scr) => {
+      scr.classList.remove('is-active');
+      scr.setAttribute('aria-hidden', 'true');
+    });
     $('#app').hidden = false;
-    UI.renderAll();
+    // Rendering must never be able to block the navigation itself, otherwise a
+    // single bad record leaves the app half-mounted with no guard entry.
+    try {
+      UI.renderAll();
+    } catch (err) {
+      console.error('Flowra: render failed', err);
+    }
     go(location.hash ? location.hash.slice(1) : 'home');
     pushGuard();
-    maybeRemind();
+    try { maybeRemind(); } catch (err) { /* reminders are optional */ }
   }
 
   /* In-app reminder: no push server exists in this build, so the nudge
@@ -309,6 +351,17 @@
       // On home: the next press leaves the page instead of trapping the person.
     });
 
+    // Coming back to the app (task switcher, screen unlock) must land in the app,
+    // not on a stale editorial screen.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!S.get().meta.onboarded) return;
+      if (inApp()) return;
+      const ed = $('#ed');
+      if (ed && ed.classList.contains('is-leaving')) return;
+      showApp();
+    });
+
     // A restored page (bfcache) keeps the old DOM — including the login screen —
     // unless we re-route it. This is the "back drops me on login" fix.
     window.addEventListener('pageshow', (e) => {
@@ -346,7 +399,12 @@
     // onto the last onboarding screen.
     const ed = $('#ed');
     if (ed && ed.classList.contains('is-leaving')) return true;
-    if (onbIndex > 0) { setScreen(ONB[onbIndex - 1]); return true; }
+    if (currentEd === 'login' || currentEd === 'signup') {
+      const prev = edHistory.pop();
+      if (prev) { setScreen(prev, { remember: false }); return true; }
+      if (currentEd === 'signup') { setScreen('login', { remember: false }); return true; }
+    }
+    if (onbIndex > 0) { setScreen(ONB[onbIndex - 1], { remember: false }); return true; }
     return false;
   }
 
@@ -384,6 +442,8 @@
   }
 
   function restart() {
+    edHistory = [];
+    currentEd = null;
     $('#app').hidden = true;
     const ed = $('#ed');
     ed.hidden = false;
@@ -395,6 +455,7 @@
   global.FlowraApp = {
     go, restart, showApp,
     handleAppBack, onboardingBack, bindBack, bindNativeBack,
+    get screen() { return currentEd; },
     get page() { return currentPage; },
     get hasGuard() { return guardState(); }
   };

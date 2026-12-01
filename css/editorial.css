@@ -46,15 +46,30 @@
 .ed-skip {
   font-size: 11px; letter-spacing: .18em; text-transform: uppercase;
   color: rgba(59, 59, 51, .78);
-  padding: 8px 4px;
+  display: inline-flex; align-items: center; justify-content: flex-end;
+  min-height: 44px; min-width: 64px;
+  margin: -10px -8px -10px 0;
+  padding: 10px 8px;
 }
+.ed-inline-link {
+  display: block; width: 100%;
+  margin: 10px 0 0;
+  padding: 10px 2px;
+  text-align: center;
+  font-size: 12px;
+  color: rgba(59, 59, 51, .78);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(59, 59, 51, .3);
+}
+.ed-inline-link:hover { color: var(--ink); }
 .ed-skip:hover { color: var(--ink); }
 
 /* ---------- collage stage ---------- */
 .stage {
   position: relative;
   flex: 1 1 auto;
-  min-height: 0;
+  min-height: 210px;
   display: grid;
   place-items: center;
   margin-top: 8px;
@@ -216,9 +231,20 @@
   transform: translateX(18px);
   transition: opacity 380ms var(--e-out), transform 480ms var(--e-out);
   background: var(--cream);
+  /* Small phones: the copy block and its CTA must stay reachable, so the
+     screen scrolls instead of clipping the button off the bottom. */
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 .ed-screen.is-active { opacity: 1; pointer-events: auto; transform: none; }
 .ed-screen.is-prev { transform: translateX(-18px); }
+/* auth screens scroll in their own inner column */
+.ed-screen[data-screen="login"],
+.ed-screen[data-screen="signup"] { overflow: hidden; }
+
+.ed-copy { flex: none; }
 
 /* screen 4 — preferences */
 .pref-list { display: grid; gap: 12px; margin-top: 18px; }
@@ -284,15 +310,24 @@
 /* ---------- auth ---------- */
 .auth-wrap {
   position: relative; z-index: 3;
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex; flex-direction: column;
-  padding: 0 26px max(24px, env(safe-area-inset-bottom));
+  justify-content: flex-start;
+  padding: 16px 26px max(24px, env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+/* tall screens: keep the designed bottom alignment; short screens scroll from
+   the top so the first action is always on screen */
+@media (min-height: 800px) {
+  .auth-wrap { justify-content: flex-end; padding-top: 0; }
 }
 .auth-card {
-  margin-top: auto;
+  margin-top: 0;
   background: var(--cream);
+  padding-bottom: 4px;
 }
 .auth-title {
   font-family: var(--serif);
@@ -347,9 +382,17 @@
 /* short viewports: keep the collage from pushing the CTA off-screen */
 @media (max-height: 700px) {
   .collage { width: min(62vw, 250px); }
+  .stage { min-height: 160px; }
   .ed-title { font-size: clamp(24px, 7vw, 29px); }
   .ed-body { font-size: 13px; }
   .ed-foot { margin-top: 16px; }
+  .auth-title { font-size: 28px; }
+  .auth-form { gap: 10px; margin-top: 16px; }
+  .auth-divider { margin: 14px 0; }
+}
+@media (max-height: 600px) {
+  .stage { min-height: 120px; }
+  .collage { width: min(52vw, 200px); }
 }
 @media (max-width: 360px) {
   .ed-copy { padding-inline: 20px; }
