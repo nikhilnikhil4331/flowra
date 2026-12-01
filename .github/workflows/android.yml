@@ -38,12 +38,18 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Make sure the SDK has what the project compiles against
+      # GitHub's ubuntu images ship the Android SDK; only fill the gap if the
+      # platform this project compiles against is missing.
+      - name: Check the Android SDK
         run: |
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "platform-tools" >/dev/null
-          yes | sdkmanager --licenses >/dev/null || true
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          echo "ANDROID_HOME=$SDK"
+          ls "$SDK/platforms" || true
+          if [ ! -d "$SDK/platforms/android-35" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install \
+              "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          fi
 
       - name: Install dependencies
         run: npm ci
