@@ -64,3 +64,10 @@ Written to be accurate rather than flattering.
   clients pick up new assets.
 - The old app (`life.html`) has its own storage key and its own reduced-motion
   handling; it was not refactored, only preserved.
+
+## Licensing note
+
+The MIT licence covers the code. It does not make Flowra a medical device or a source of
+medical advice: the app is a personal tracker, its predictions are estimates from your own
+records, and the care guide is general comfort information with an explicit escalation
+list. See the top of this file.
