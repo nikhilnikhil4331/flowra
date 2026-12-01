@@ -50,10 +50,26 @@ Or simply open `index.html` in a browser.
 ## 🗂 Project structure
 
 ```
-index.html      semantic markup · 6 pages · 2 modals
-css/style.css   tokens → layout → components → animations → responsive
-js/app.js       state · router · timer · charts · confetti · storage
-REPORT.md       full design & technical analysis
+index.html                  semantic markup · 6 pages · 2 modals
+css/style.css               tokens → layout → components → animations → responsive
+js/app.js                   state · router · timer · charts · confetti · storage
+REPORT.md                   full design & technical analysis (markdown)
+Flowra-Report.pdf           the same report as a designed 18-page PDF
+tools/make_report_pdf.py    regenerates the PDF (reportlab)
+```
+
+## 📄 Report
+
+`Flowra-Report.pdf` — 18 pages, 11 sections: audit of the before-state, what was
+built, the full design system (type, colour, spacing, 14 animations), an honest
+UX review with 15 prioritized weaknesses, technical audit, bugs fixed, P0–P3
+roadmap, 4-week sprint plan, scorecard and verdict. Bookmarks included.
+
+Regenerate it with:
+
+```bash
+pip install reportlab fonttools
+FONTS_DIR=/path/to/ttf-fonts python tools/make_report_pdf.py Flowra-Report.pdf
 ```
 
 ---
