@@ -30,10 +30,14 @@ jobs:
       - name: CSS structure
         run: node tools/css-check.mjs
 
+      # jsdom 31 requires Node ^22.22.2, so the DOM test runs on 22 only.
+      # The engine tests and the CSS check run on both.
       - name: Install the DOM test dependency
+        if: matrix.node == 22
         run: npm install --no-audit --no-fund
 
       - name: DOM smoke test
+        if: matrix.node == 22
         run: node tools/smoke-dom.mjs
 
       - name: Assets and links resolve

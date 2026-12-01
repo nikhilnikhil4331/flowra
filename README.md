@@ -55,7 +55,7 @@ non-crypto hash.
 ```bash
 npm test              # 19 cycle-engine tests, zero dependencies
 npm run lint:css      # balanced CSS, no orphan declarations
-npm install           # jsdom, only for the DOM test
+npm install           # jsdom, only for the DOM test (Node 22.22+)
 npm run test:dom      # 96 checks against the real markup
 npm run check         # all three
 ```
@@ -64,7 +64,8 @@ The DOM smoke test boots the real `index.html` in jsdom and walks onboarding →
 → home → mood rail → log sheet (flow, symptoms, mood, water, sleep, energy, note) → save
 → calendar navigation and period start/end → insights → settings (light lock, sounds,
 haptics, notification state) → the animated faces → the care guide, opened both from
-Settings and from the heavy-day hint. CI runs everything on Node 20 and 22.
+Settings and from the heavy-day hint. CI runs the engine tests and the CSS check on
+Node 20 and 22, and the DOM smoke test on Node 22 (jsdom 31 requires 22.22+).
 
 ## Privacy
 

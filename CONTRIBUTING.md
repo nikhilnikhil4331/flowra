@@ -18,7 +18,7 @@ There is nothing to compile. Edit `index.html`, `css/*.css` or `js/*.js` and rel
 ```bash
 npm test                 # 19 cycle-engine tests, zero dependencies
 npm run lint:css         # balanced braces, no orphan declarations
-npm install              # only jsdom, only for the DOM smoke test
+npm install              # only jsdom — needs Node 22.22+ (jsdom 31 drops Node 20)
 npm run test:dom         # 96 checks against the real markup in a simulated DOM
 npm run check            # all three
 ```
