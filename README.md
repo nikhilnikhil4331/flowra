@@ -5,7 +5,7 @@ record kept on your own device — no account, no server, no tracking.
 
 [![CI](https://github.com/nikhilnikhil4331/flowra/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nikhilnikhil4331/flowra/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3B3B33.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.1.1-EA0A6D.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.2.0-EA0A6D.svg)](CHANGELOG.md)
 [![Installable PWA](https://img.shields.io/badge/PWA-installable-F0F0F2.svg)](manifest.webmanifest)
 
 ![Flowra screens](shots/flowra-ui-board.png)
@@ -95,15 +95,17 @@ CI builds the APK on every push that touches the app and attaches it to releases
 npm test              # 19 cycle-engine tests, zero dependencies
 npm run lint:css      # balanced CSS, no orphan declarations
 npm install           # jsdom, only for the DOM test (Node 22.22+)
-npm run test:dom      # 114 checks against the real markup
+npm run test:dom      # 140 checks against the real markup
 npm run check         # all three
 ```
 
-The DOM smoke test boots the real `index.html` in jsdom and walks onboarding → auth skip
-→ home → mood rail → log sheet (flow, symptoms, mood, water, sleep, energy, note) → save
+The DOM smoke test boots the real `index.html` in jsdom and walks onboarding → skip
+straight into the app → home → mood rail → log sheet (flow, symptoms, mood, water, sleep, energy, note) → save
 → calendar navigation and period start/end → insights → settings (light lock, sounds,
 haptics, notification state) → the animated faces → the care guide, opened both from
-Settings and from the heavy-day hint. CI runs the engine tests and the CSS check on
+Settings and from the heavy-day hint. It also drives back navigation with real
+`history.back()` traversal and a simulated Capacitor bridge, plus a returning-device
+launch and rapid open/close races. CI runs the engine tests and the CSS check on
 Node 20 and 22, and the DOM smoke test on Node 22 (jsdom 31 requires 22.22+).
 
 ## Privacy
@@ -140,7 +142,7 @@ flowra/
 │   └── app.js               legacy logic for life.html
 ├── tests/cycle.test.mjs     19 engine tests (node --test, no dependencies)
 ├── tools/
-│   ├── smoke-dom.mjs        114-check DOM smoke test (needs jsdom)
+│   ├── smoke-dom.mjs        140-check DOM smoke test (needs jsdom)
 │   ├── build-www.mjs        builds www/ for the Android shell + syncs the version
 │   ├── make-android-assets.py  launcher icons, splash screens, status-bar icon
 │   ├── css-check.mjs        structural CSS check

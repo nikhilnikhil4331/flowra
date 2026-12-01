@@ -18,6 +18,9 @@
         <item name="android:navigationBarColor">#F0F0F2</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
+        <!-- Android 15+ draws edge-to-edge by default; keep the app's own insets
+             so the editorial layer never slides under the status bar. -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
     </style>
 
 

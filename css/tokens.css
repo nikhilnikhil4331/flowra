@@ -78,7 +78,11 @@
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
 
-html { -webkit-text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+  /* an installed app should never reload itself on a downward flick */
+  overscroll-behavior-y: none;
+}
 
 body {
   font-family: var(--sans);

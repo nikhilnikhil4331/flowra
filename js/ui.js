@@ -829,7 +829,11 @@
   /* =========================================================
      SHEET
      ========================================================= */
+  let sheetCloseTimer = null;
+
   function openSheet(iso) {
+    // never let a pending close animation hide a sheet that was reopened
+    if (sheetCloseTimer) { clearTimeout(sheetCloseTimer); sheetCloseTimer = null; }
     view.sheetDate = iso || view.selected;
     const date = view.sheetDate;
     const st = stats();
@@ -881,7 +885,8 @@
       try { view.lastFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     }
     view.lastFocus = null;
-    setTimeout(() => { els.sheet.hidden = true; }, 300);
+    if (sheetCloseTimer) clearTimeout(sheetCloseTimer);
+    sheetCloseTimer = setTimeout(() => { els.sheet.hidden = true; sheetCloseTimer = null; }, 300);
   }
 
   function renderSheetPeriod(rec) {
@@ -1390,9 +1395,14 @@
       Flowra cannot tell you what is causing a symptom — a clinician can.</p>`;
   }
 
+  let careCloseTimer = null;
+
   function openCare(kind) {
     const el = $('#care');
     if (!el) return;
+    // reopening inside the 300 ms close animation must not be undone by the
+    // close timeout that is still in flight
+    if (careCloseTimer) { clearTimeout(careCloseTimer); careCloseTimer = null; }
     renderCare(kind || careKind());
     view.lastFocus = document.activeElement;
     el.hidden = false;
@@ -1426,7 +1436,8 @@
       try { view.lastFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     }
     view.lastFocus = null;
-    setTimeout(() => { el.hidden = true; }, 300);
+    if (careCloseTimer) clearTimeout(careCloseTimer);
+    careCloseTimer = setTimeout(() => { el.hidden = true; careCloseTimer = null; }, 300);
   }
 
   function updateCareHint() {

@@ -23,7 +23,7 @@ function check(name, fn) {
   }
 }
 
-function boot() {
+function boot(preset) {
   const html = fs.readFileSync('index.html', 'utf8')
     .replace(/<script[^>]*src=[^>]*><\/script>/g, '');
 
@@ -47,6 +47,7 @@ function boot() {
   }
   window.addEventListener('error', (e) => console.log('  [window error] ' + e.message));
 
+  if (preset) window.localStorage.setItem('flowra.v2', JSON.stringify(preset));
   for (const f of ['js/cycle.js', 'js/store.js', 'js/ui.js', 'js/main.js']) {
     window.eval(fs.readFileSync(f, 'utf8'));
   }
@@ -493,7 +494,65 @@ check('all svg <use> targets exist', () => {
   return true;
 });
 
-console.log('\n— auth flow (fresh install) —');
+console.log('\n— onboarding → app (fresh install) —');
+{
+  const b = boot();
+  const w = b.window, d = b.doc;
+  const q = (sel) => d.querySelector(sel);
+  const fire = (el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  const waitIn = async () => { await wait(700); await wait(600); };
+  await wait(2200);
+
+  check('a fresh install starts on the editorial layer', () =>
+    q('.ed-screen[data-screen=\"onb1\"]').classList.contains('is-active') && q('#app').hidden === true);
+
+  fire(q('[data-act=\"skip-onboarding\"]'));
+  await waitIn();
+  check('skip enters the app directly (no sign-in wall)', () => {
+    if (q('#app').hidden !== false) throw new Error('app still hidden');
+    if (q('#ed').hidden !== true) throw new Error('editorial layer still visible');
+    if (q('.ed-screen.is-active')) throw new Error('an editorial screen is still active');
+    return true;
+  });
+  check('skipping in is saved to the device', () => {
+    const raw = JSON.parse(w.localStorage.getItem('flowra.v2') || '{}');
+    return raw.meta && raw.meta.onboarded === true;
+  });
+  check('skipping in lands on home with a guard entry', () =>
+    w.FlowraApp.page === 'home' && w.FlowraApp.hasGuard === true);
+
+  fire(q('[data-nav=\"calendar\"]'));
+  await wait(120);
+  w.history.back();
+  await wait(240);
+  check('back mid-session goes home, not back to sign-in', () =>
+    q('#page-home').classList.contains('is-active') &&
+    q('#ed').hidden === true &&
+    q('.ed-screen.is-active') === null);
+
+  w.history.back();
+  await wait(240);
+  check('back on home never resurrects onboarding', () =>
+    q('#ed').hidden === true && q('.ed-screen.is-active') === null && q('#app').hidden === false);
+}
+
+console.log('\n— returning device (state already saved) —');
+{
+  const b = boot({ profile: { name: 'Riya' }, meta: { onboarded: true, seed: true } });
+  const w = b.window, d = b.doc;
+  const q = (sel) => d.querySelector(sel);
+  await wait(2400);
+  check('a returning device opens straight into the app', () => {
+    if (q('#app').hidden !== false) throw new Error('app hidden on launch');
+    if (q('#ed').hidden !== true) throw new Error('editorial layer mounted');
+    if (q('.ed-screen.is-active')) throw new Error('editorial screen active');
+    return true;
+  });
+  check('a returning device keeps its guard entry', () => w.FlowraApp.hasGuard === true);
+  check('greeting uses the saved name', () => q('#greeting').textContent.includes('Riya'));
+}
+
+console.log('\n— sign in / sign up path —');
 {
   const b = boot();
   const w = b.window, d = b.doc;
@@ -501,15 +560,29 @@ console.log('\n— auth flow (fresh install) —');
   const fire = (el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
   await wait(2200);
 
-  fire(q('[data-act="skip-onboarding"]'));
-  await wait(80);
-  check('skip lands on the sign-in screen', () =>
-    q('.ed-screen[data-screen="login"]').classList.contains('is-active'));
+  // onboarding can still be walked forward, and the account screens are reachable
+  for (let i = 0; i < 4; i++) {
+    fire(q('.ed-screen.is-active [data-act=\"next\"]'));
+    await wait(90);
+  }
+  check('onboarding walks forward to the baseline screen', () =>
+    q('.ed-screen[data-screen=\"onb5\"]').classList.contains('is-active'));
 
-  fire(q('[data-act="go-signup"]'));
-  await wait(80);
+  fire(q('[data-act=\"go-login\"]'));
+  await wait(90);
+  check('the sign-in screen is still reachable', () =>
+    q('.ed-screen[data-screen=\"login\"]').classList.contains('is-active'));
+  check('the sign-in screen offers continue-without-account first', () => {
+    const firstAction = q('.ed-screen[data-screen=\"login\"] .auth-card > .auth-alt [data-act=\"auth-skip\"]');
+    if (!firstAction) throw new Error('no continue-without-account action near the top');
+    if (!firstAction.classList.contains('pink')) throw new Error('it is not the primary action');
+    return true;
+  });
+
+  fire(q('[data-act=\"go-signup\"]'));
+  await wait(90);
   check('sign-up screen opens', () =>
-    q('.ed-screen[data-screen="signup"]').classList.contains('is-active'));
+    q('.ed-screen[data-screen=\"signup\"]').classList.contains('is-active'));
 
   q('#signupName').value = 'Riya';
   q('#signupEmail').value = 'not-an-email';
@@ -531,11 +604,106 @@ console.log('\n— auth flow (fresh install) —');
     const raw = w.localStorage.getItem('flowra.v2') || '';
     return !raw.includes('correct horse battery');
   });
-  check('sign-up lands inside the app', () => q('#app').hidden === false);
+  check('sign-up lands inside the app', () => q('#app').hidden === false && q('#ed').hidden === true);
   const verified = await w.FlowraStore.verifyAccount('riya@example.com', 'correct horse battery');
   check('stored hash verifies the passphrase', () => verified === true);
   const rejected = await w.FlowraStore.verifyAccount('riya@example.com', 'wrong password');
   check('wrong passphrase is rejected', () => rejected === false);
+}
+
+console.log('\n— continue without an account (from sign-in) —');
+{
+  const b = boot();
+  const w = b.window, d = b.doc;
+  const q = (sel) => d.querySelector(sel);
+  const fire = (el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await wait(2200);
+  fire(q('[data-act=\"skip-onboarding\"]'));
+  await wait(1000);
+  fire(q('[data-act=\"auth-skip\"]'));
+  await wait(1400);
+  check('the primary CTA on the sign-in screen enters the app', () =>
+    q('#app').hidden === false && q('#ed').hidden === true);
+  check('no editorial screen survives the CTA', () => q('.ed-screen.is-active') === null);
+}
+
+console.log('\n— editorial back stack (native hardware back) —');
+{
+  const b = boot();
+  const w = b.window, d = b.doc;
+  const q = (sel) => d.querySelector(sel);
+  const fire = (el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await wait(2200);
+
+  for (let i = 0; i < 4; i++) { fire(q('.ed-screen.is-active [data-act="next"]')); await wait(90); }
+  fire(q('[data-act="go-login"]'));
+  await wait(90);
+  fire(q('[data-act="go-signup"]'));
+  await wait(90);
+  check('signup is on screen before back', () => w.FlowraApp.screen === 'signup');
+
+  const native = { exit: 0, cb: null };
+  w.Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: {
+      App: {
+        addListener: (event, cb) => { if (event === 'backButton') native.cb = cb; return { remove() {} }; },
+        exitApp: () => { native.exit += 1; }
+      }
+    }
+  };
+  w.FlowraApp.bindNativeBack();
+  await wait(30);
+  check('native back is bound for the editorial layer too', () => typeof native.cb === 'function');
+
+  native.cb(); await wait(90);
+  check('back from signup returns to the sign-in screen', () => w.FlowraApp.screen === 'login');
+  native.cb(); await wait(90);
+  check('back from sign-in returns to the last onboarding chapter', () => w.FlowraApp.screen === 'onb5');
+  native.cb(); await wait(90);
+  check('back keeps walking the onboarding chapters', () => w.FlowraApp.screen === 'onb4');
+
+  for (let i = 0; i < 3; i++) { native.cb(); await wait(90); }
+  check('back reaches the first onboarding screen', () => w.FlowraApp.screen === 'onb1');
+  native.cb(); await wait(90);
+  check('back on the first screen exits the app', () => native.exit === 1);
+  delete w.Capacitor;
+}
+
+console.log('\n— layers stay open (rapid open/close) —');
+{
+  click($('[data-nav="home"]'));
+  await wait(80);
+  click($('[data-act="open-sheet"]'));
+  await wait(220);
+  click($('#sheet [data-act="close-sheet"], #sheet .sheet-close'));
+  await wait(60);
+  click($('[data-act="open-sheet"]'));
+  await wait(420);
+  check('an instantly reopened log sheet is not swallowed by the close timer', () =>
+    $('#sheet').hidden === false && $('#sheet').classList.contains('is-open'));
+  click($('#sheet [data-act="close-sheet"], #sheet .sheet-close'));
+  await wait(420);
+  check('the log sheet does close afterwards', () => $('#sheet').hidden === true);
+
+  click($('[data-nav="insights"]'));
+  await wait(120);
+  const careBtn = $('[data-nav="insights"] [data-act="open-care"]') || $('[data-act="open-care"]');
+  click(careBtn);
+  await wait(220);
+  check('care opens', () => $('#care').hidden === false && $('#care').classList.contains('is-open'));
+  click($('#care [data-act="close-care"]'));
+  await wait(60);
+  click(careBtn);
+  await wait(420);
+  check('an instantly reopened care sheet survives', () =>
+    $('#care').hidden === false && $('#care').classList.contains('is-open'));
+  click($('#care [data-act="close-care"]'));
+  await wait(420);
+  check('the care sheet closes afterwards', () => $('#care').hidden === true);
+  check('the app is never left inert', () => !$('#app').hasAttribute('inert'));
+  click($('[data-nav="home"]'));
+  await wait(80);
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);
