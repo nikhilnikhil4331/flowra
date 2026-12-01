@@ -1,0 +1,305 @@
+/* ============================================================
+   FLOWRA — store
+   Local-first persistence. One JSON document in localStorage.
+   No network calls. No trackers. Export / delete is real.
+   ============================================================ */
+(function (global) {
+  'use strict';
+
+  const KEY = 'flowra.v2';
+  const LEGACY_KEY = 'flowra.v1';
+  const C = global.FlowraCycle;
+
+  const defaults = () => ({
+    version: 2,
+    createdAt: new Date().toISOString(),
+    profile: {
+      name: 'Riley',
+      cycleLength: null,
+      periodLength: null,
+      fertileWindow: true,
+      notifications: false,
+      theme: 'system',
+      reduceMotion: false
+    },
+    account: null,                 // { email, hash, createdAt } — on-device only
+    periods: [],
+    moods: {},
+    flow: {},
+    symptoms: {},
+    notes: {},
+    meta: { onboarded: false, seed: false }
+  });
+
+  let state = defaults();
+
+  /* ---------------- persistence ---------------- */
+  function read() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      return parsed;
+    } catch (err) {
+      console.warn('[flowra] could not read local data', err);
+      return null;
+    }
+  }
+
+  function load() {
+    const data = read();
+    state = data ? merge(defaults(), data) : defaults();
+    // legacy Flowra v1 data is never touched — it stays for life.html
+    if (!data && localStorage.getItem(LEGACY_KEY)) {
+      state.meta.legacyFound = true;
+    }
+    return state;
+  }
+
+  function merge(base, data) {
+    const out = { ...base, ...data };
+    out.profile = { ...base.profile, ...(data.profile || {}) };
+    out.meta = { ...base.meta, ...(data.meta || {}) };
+    out.periods = Array.isArray(data.periods) ? data.periods : [];
+    out.moods = data.moods || {};
+    out.flow = data.flow || {};
+    out.symptoms = data.symptoms || {};
+    out.notes = data.notes || {};
+    return out;
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      return true;
+    } catch (err) {
+      console.warn('[flowra] could not save', err);
+      return false;
+    }
+  }
+
+  const get = () => state;
+  function update(fn) {
+    fn(state);
+    save();
+    return state;
+  }
+
+  function reset() {
+    state = defaults();
+    try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+    return state;
+  }
+
+  /* ---------------- theme ---------------- */
+  const mq = global.matchMedia ? global.matchMedia('(prefers-color-scheme: dark)') : null;
+
+  function resolvedTheme(pref) {
+    if (pref === 'system' || !pref) return mq && mq.matches ? 'dark' : 'light';
+    return pref;
+  }
+
+  function applyTheme(pref) {
+    const theme = resolvedTheme(pref || state.profile.theme);
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.style.setProperty('color-scheme', theme);
+    document.documentElement.setAttribute('data-reduce-motion', String(!!state.profile.reduceMotion));
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#232529' : '#F0F0F2');
+    return theme;
+  }
+
+  if (mq && mq.addEventListener) {
+    mq.addEventListener('change', () => {
+      if ((state.profile.theme || 'system') === 'system') applyTheme('system');
+    });
+  }
+
+  /* ---------------- records ---------------- */
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  function setMood(iso, value) {
+    if (value == null) delete state.moods[iso];
+    else state.moods[iso] = value;
+    save();
+  }
+
+  function setFlow(iso, value) {
+    if (value == null) delete state.flow[iso];
+    else state.flow[iso] = value;
+    save();
+  }
+
+  function toggleSymptom(iso, symptom) {
+    const list = state.symptoms[iso] || [];
+    const next = list.includes(symptom) ? list.filter((s) => s !== symptom) : [...list, symptom];
+    if (next.length) state.symptoms[iso] = next;
+    else delete state.symptoms[iso];
+    save();
+  }
+
+  function setNote(iso, text) {
+    const clean = (text || '').trim();
+    if (clean) state.notes[iso] = clean.slice(0, 500);
+    else delete state.notes[iso];
+    save();
+  }
+
+  function startPeriod(iso) {
+    const exists = state.periods.find((p) => p.start === iso);
+    if (exists) return exists;
+    // if the previous period is still open and touching, extend instead of duplicating
+    const prev = state.periods.filter((p) => p.start < iso).sort((a, b) => a.start.localeCompare(b.start)).pop();
+    if (prev && !prev.end && C.diffDays(prev.start, iso) <= 1) return prev;
+    const rec = { id: uid(), start: iso, end: null };
+    state.periods.push(rec);
+    state.periods.sort((a, b) => a.start.localeCompare(b.start));
+    save();
+    return rec;
+  }
+
+  function endPeriod(iso) {
+    const open = state.periods.filter((p) => p.start <= iso).sort((a, b) => a.start.localeCompare(b.start)).pop();
+    if (!open) return null;
+    if (C.diffDays(open.start, iso) > 14) return null;
+    open.end = iso;
+    save();
+    return open;
+  }
+
+  function removePeriodFor(iso) {
+    const before = state.periods.length;
+    state.periods = state.periods.filter((p) => {
+      const end = p.end || p.start;
+      return !(iso >= p.start && iso <= end);
+    });
+    if (state.periods.length !== before) save();
+    return before !== state.periods.length;
+  }
+
+  function periodAt(iso, avgPeriod) {
+    const len = avgPeriod || 5;
+    return state.periods.find((p) => {
+      const end = p.end || C.addDays(p.start, len - 1);
+      return iso >= p.start && iso <= end;
+    }) || null;
+  }
+
+  /* ---------------- export ---------------- */
+  function exportData() {
+    return {
+      app: 'Flowra',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      profile: state.profile,
+      periods: state.periods,
+      moods: state.moods,
+      flow: state.flow,
+      symptoms: state.symptoms,
+      notes: state.notes
+    };
+  }
+
+  function exportFile() {
+    const blob = new Blob([JSON.stringify(exportData(), null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `flowra-export-${C.ymd(new Date())}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function importData(json) {
+    if (!json || typeof json !== 'object') throw new Error('Invalid file');
+    if (!Array.isArray(json.periods)) throw new Error('No period records found');
+    state = merge(defaults(), {
+      profile: json.profile,
+      periods: json.periods,
+      moods: json.moods,
+      flow: json.flow,
+      symptoms: json.symptoms,
+      notes: json.notes,
+      meta: { ...state.meta }
+    });
+    save();
+    return state;
+  }
+
+  /* ---------------- local account ---------------- */
+  async function hashPassword(email, password) {
+    const text = `flowra::${email.toLowerCase()}::${password}`;
+    if (global.crypto && global.crypto.subtle) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    // very small fallback for non-secure contexts (file://)
+    let h = 0;
+    for (let i = 0; i < text.length; i++) { h = (h * 31 + text.charCodeAt(i)) | 0; }
+    return 'fb' + (h >>> 0).toString(16);
+  }
+
+  async function createAccount(name, email, password) {
+    const hash = await hashPassword(email, password);
+    state.account = { email: email.toLowerCase(), hash, createdAt: new Date().toISOString() };
+    if (name) state.profile.name = name.trim().slice(0, 24) || state.profile.name;
+    save();
+    return state.account;
+  }
+
+  async function verifyAccount(email, password) {
+    if (!state.account) return false;
+    if (state.account.email !== email.toLowerCase()) return false;
+    const hash = await hashPassword(email, password);
+    return hash === state.account.hash;
+  }
+
+  /* ---------------- demo data (explicitly user-triggered) ---------------- */
+  function seedExample(endingDaysAgo) {
+    const today = C.ymd(new Date());
+    const offset = Number.isFinite(endingDaysAgo) ? endingDaysAgo : 23;
+    // periods such that the current cycle day lands on `offset`
+    const lengths = [29, 27, 28, 26];
+    let cursor = C.addDays(today, -offset);
+    const periods = [];
+    for (let i = lengths.length - 1; i >= 0; i--) {
+      const start = cursor;
+      periods.push({ id: uid(), start, end: C.addDays(start, 4) });
+      cursor = C.addDays(start, -lengths[i]);
+    }
+    state.periods = periods.sort((a, b) => a.start.localeCompare(b.start));
+    // a few moods / symptoms for believable insights
+    const moods = {};
+    for (let i = 0; i < 18; i++) {
+      const iso = C.addDays(today, -i);
+      moods[iso] = [4, 3, 5, 3, 2, 4, 4][i % 7];
+    }
+    state.moods = { ...state.moods, ...moods };
+    const syms = ['cramps', 'bloating', 'headache', 'fatigue', 'acne'];
+    state.symptoms = {
+      [C.addDays(today, -offset)]: ['cramps', 'fatigue'],
+      [C.addDays(today, -offset + 1)]: ['cramps', 'headache'],
+      [C.addDays(today, -offset - 1)]: ['bloating'],
+      [C.addDays(today, -12)]: ['acne'],
+      [C.addDays(today, -14)]: ['fatigue']
+    };
+    state.flow = { [C.addDays(today, -offset)]: 'heavy', [C.addDays(today, -offset + 1)]: 'medium' };
+    state.meta.seed = true;
+    save();
+    return state;
+  }
+
+  global.FlowraStore = {
+    KEY, LEGACY_KEY,
+    load, save, get, update, reset,
+    applyTheme, resolvedTheme,
+    setMood, setFlow, toggleSymptom, setNote,
+    startPeriod, endPeriod, removePeriodFor, periodAt,
+    exportData, exportFile, importData,
+    createAccount, verifyAccount,
+    seedExample, uid
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

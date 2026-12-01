@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Flowra — Focus, Tasks & Habits in Flow</title>
+<meta name="description" content="Flowra is a calm, beautiful productivity app to manage tasks, focus sessions and daily habits — all in one flow.">
+<meta name="theme-color" content="#0B0E1A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236D5DF6'/><stop offset='1' stop-color='%2300C2A8'/></linearGradient></defs><rect width='100' height='100' rx='24' fill='url(%23g)'/><path d='M28 52c8-14 16-14 24 0s16 14 24 0' stroke='white' stroke-width='8' fill='none' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="bg-orbs" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span><span class="orb orb-3"></span></div>
+
+<div class="app" id="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none"><defs><linearGradient id="bg1" x1="0" y1="0" x2="48" y2="48"><stop stop-color="#6D5DF6"/><stop offset="1" stop-color="#00C2A8"/></linearGradient></defs><rect width="48" height="48" rx="14" fill="url(#bg1)"/><path d="M12 26c5-9 10-9 15 0s10 9 15 0" stroke="white" stroke-width="3.5" stroke-linecap="round"/></svg>
+      </div>
+      <div class="brand-text"><strong>Flowra</strong><span>stay in flow</span></div>
+      <button class="icon-btn sidebar-close" id="sidebarClose" aria-label="Close menu">✕</button>
+    </div>
+
+    <nav class="nav" id="mainNav">
+      <button class="nav-item active" data-page="dashboard"><span class="nav-ico">◈</span> Dashboard</button>
+      <button class="nav-item" data-page="tasks"><span class="nav-ico">✓</span> Tasks <span class="nav-badge" id="taskBadge">0</span></button>
+      <button class="nav-item" data-page="focus"><span class="nav-ico">◎</span> Focus Timer</button>
+      <button class="nav-item" data-page="habits"><span class="nav-ico">✦</span> Habits <span class="nav-badge" id="habitBadge">0</span></button>
+      <button class="nav-item" data-page="journal"><span class="nav-ico">✎</span> Journal</button>
+      <button class="nav-item" data-page="settings"><span class="nav-ico">⚙</span> Settings</button>
+    </nav>
+
+    <div class="sidebar-card">
+      <div class="streak-ring-wrap">
+        <svg class="mini-ring" viewBox="0 0 80 80"><circle cx="40" cy="40" r="34" class="ring-bg"/><circle cx="40" cy="40" r="34" class="ring-fg" id="streakRing" stroke-dasharray="213.6" stroke-dashoffset="213.6"/></svg>
+        <div class="streak-center"><strong id="streakDays">0</strong><span>day streak</span></div>
+      </div>
+      <p class="sidebar-card-text" id="streakText">Complete a habit today to start your streak 🔥</p>
+      <button class="btn btn-primary btn-sm btn-block" data-goto="focus">Start a focus session →</button>
+    </div>
+
+    <div class="sidebar-foot">
+      <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme"><span id="themeIcon">☀️</span><span id="themeLabel">Light mode</span></button>
+      <span class="version">Flowra v1.0 · Local-first</span>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <!-- MAIN -->
+  <main class="main" id="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu">☰</button>
+      <div class="topbar-title">
+        <h1 id="pageTitle">Good morning</h1>
+        <p id="pageSubtitle">—</p>
+      </div>
+      <div class="topbar-actions">
+        <div class="search-box">
+          <span aria-hidden="true">⌕</span>
+          <input type="search" id="globalSearch" placeholder="Search tasks, habits…" aria-label="Search">
+        </div>
+        <button class="btn btn-primary" id="quickAddBtn">+ New task</button>
+        <div class="avatar" id="avatar" title="Your profile">N</div>
+      </div>
+    </header>
+
+    <!-- DASHBOARD -->
+    <section class="page active" id="page-dashboard" aria-label="Dashboard">
+      <div class="stats-grid" id="statsGrid">
+        <article class="stat-card"><div class="stat-top"><span class="stat-ico violet">✓</span><span class="stat-delta" id="deltaTasks">—</span></div><strong id="statTasks">0</strong><span>Tasks done today</span><div class="stat-bar"><i id="barTasks"></i></div></article>
+        <article class="stat-card"><div class="stat-top"><span class="stat-ico teal">◎</span><span class="stat-delta" id="deltaFocus">—</span></div><strong id="statFocus">0m</strong><span>Focus time today</span><div class="stat-bar"><i id="barFocus"></i></div></article>
+        <article class="stat-card"><div class="stat-top"><span class="stat-ico amber">✦</span><span class="stat-delta" id="deltaHabits">—</span></div><strong id="statHabits">0%</strong><span>Habits completed</span><div class="stat-bar"><i id="barHabits"></i></div></article>
+        <article class="stat-card"><div class="stat-top"><span class="stat-ico pink">🔥</span><span class="stat-delta">best</span></div><strong id="statStreak">0</strong><span>Day streak</span><div class="stat-bar"><i id="barStreak"></i></div></article>
+      </div>
+
+      <div class="dash-grid">
+        <article class="card chart-card">
+          <div class="card-head"><div><h3>Your week in flow</h3><p>Focus minutes · last 7 days</p></div><span class="chip" id="weekTotal">0 min total</span></div>
+          <canvas id="weekChart" height="220" aria-label="Weekly focus chart" role="img"></canvas>
+          <div class="chart-legend"><span><i class="dot violet"></i>Focus</span><span><i class="dot teal"></i>Tasks done</span></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><div><h3>Today's focus</h3><p>Up next</p></div><button class="btn btn-ghost btn-sm" data-goto="tasks">View all →</button></div>
+          <ul class="mini-list" id="todayList"></ul>
+          <div class="empty" id="todayEmpty" hidden><span class="empty-ico">🎉</span><strong>All clear!</strong><p>No pending tasks. Enjoy the flow.</p></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><div><h3>Habits today</h3><p>Tap to check off</p></div><button class="btn btn-ghost btn-sm" data-goto="habits">Manage →</button></div>
+          <ul class="habit-mini" id="habitMini"></ul>
+        </article>
+
+        <article class="card quote-card">
+          <span class="quote-mark">“</span>
+          <p id="quoteText">Flow is the state where time disappears and you become one with the task.</p>
+          <span id="quoteAuthor">— Flowra</span>
+          <button class="btn btn-ghost btn-sm" id="newQuote">↻ New quote</button>
+        </article>
+      </div>
+    </section>
+
+    <!-- TASKS -->
+    <section class="page" id="page-tasks" aria-label="Tasks">
+      <div class="toolbar">
+        <div class="segmented" id="taskFilter" role="tablist" aria-label="Task filter">
+          <button class="active" data-filter="all">All</button><button data-filter="active">Active</button><button data-filter="done">Done</button>
+        </div>
+        <select id="taskSort" aria-label="Sort tasks"><option value="new">Newest first</option><option value="priority">Priority</option><option value="due">Due date</option></select>
+        <button class="btn btn-primary" id="addTaskBtn">+ Add task</button>
+      </div>
+      <div class="task-cols" id="taskList"></div>
+      <div class="empty" id="taskEmpty" hidden><span class="empty-ico">🗂️</span><strong>No tasks here</strong><p>Add your first task and get into flow.</p><button class="btn btn-primary" id="emptyAddBtn">+ Add a task</button></div>
+    </section>
+
+    <!-- FOCUS -->
+    <section class="page" id="page-focus" aria-label="Focus timer">
+      <div class="focus-grid">
+        <article class="card timer-card">
+          <div class="segmented timer-modes" id="timerModes">
+            <button class="active" data-mode="focus">Focus · 25m</button><button data-mode="short">Break · 5m</button><button data-mode="long">Long · 15m</button>
+          </div>
+          <div class="timer-ring-wrap">
+            <svg class="timer-ring" viewBox="0 0 220 220"><circle cx="110" cy="110" r="98" class="ring-bg"/><circle cx="110" cy="110" r="98" class="ring-fg timer-fg" id="timerRing" stroke-dasharray="615.7" stroke-dashoffset="0"/></svg>
+            <div class="timer-center"><strong id="timerText">25:00</strong><span id="timerLabel">Ready to focus?</span></div>
+          </div>
+          <div class="timer-controls">
+            <button class="btn btn-primary btn-lg" id="timerToggle">▶ Start focus</button>
+            <button class="btn btn-ghost" id="timerReset">↺ Reset</button>
+          </div>
+          <label class="check-row"><input type="checkbox" id="timerSound" checked> Play chime when timer ends</label>
+          <div class="timer-meta"><span>Session <strong id="sessionCount">1</strong></span><span>Today: <strong id="todayFocusMin">0 min</strong></span></div>
+        </article>
+
+        <div class="focus-side">
+          <article class="card">
+            <div class="card-head"><div><h3>Link a task</h3><p>Focus with intention</p></div></div>
+            <select id="focusTaskSelect" aria-label="Link a task to focus session"></select>
+            <p class="hint">When the timer finishes, this task gets a +25m focus badge.</p>
+          </article>
+          <article class="card">
+            <div class="card-head"><div><h3>Recent sessions</h3><p>Your flow history</p></div></div>
+            <ul class="mini-list" id="sessionList"></ul>
+            <div class="empty" id="sessionEmpty"><span class="empty-ico">◎</span><strong>No sessions yet</strong><p>Start your first focus session.</p></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- HABITS -->
+    <section class="page" id="page-habits" aria-label="Habits">
+      <div class="toolbar"><p class="toolbar-note">Small steps, every day. Check off today's habits to grow your streak.</p><button class="btn btn-primary" id="addHabitBtn">+ New habit</button></div>
+      <div class="habit-grid" id="habitGrid"></div>
+      <div class="empty" id="habitEmpty" hidden><span class="empty-ico">🌱</span><strong>No habits yet</strong><p>Plant your first habit and watch it grow.</p><button class="btn btn-primary" id="emptyHabitBtn">+ Add a habit</button></div>
+    </section>
+
+    <!-- JOURNAL -->
+    <section class="page" id="page-journal" aria-label="Journal">
+      <div class="journal-grid">
+        <article class="card">
+          <div class="card-head"><div><h3>Today's journal</h3><p id="journalDate">—</p></div><span class="chip" id="moodChip">How do you feel?</span></div>
+          <div class="mood-row" id="moodRow" role="radiogroup" aria-label="Mood">
+            <button data-mood="😞" aria-label="Low">😞</button><button data-mood="😐" aria-label="Okay">😐</button><button data-mood="🙂" aria-label="Good">🙂</button><button data-mood="😄" aria-label="Great">😄</button><button data-mood="🤩" aria-label="Amazing">🤩</button>
+          </div>
+          <textarea id="journalText" rows="6" placeholder="What's on your mind? Wins, thoughts, gratitude…"></textarea>
+          <div class="row-between"><span class="hint" id="journalSaved">Not saved yet</span><button class="btn btn-primary" id="saveJournal">Save entry ✓</button></div>
+        </article>
+        <article class="card">
+          <div class="card-head"><div><h3>Past entries</h3><p>Your reflection history</p></div></div>
+          <ul class="journal-list" id="journalList"></ul>
+          <div class="empty" id="journalEmpty"><span class="empty-ico">✎</span><strong>No entries yet</strong><p>Write your first journal entry.</p></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="page-settings" aria-label="Settings">
+      <div class="settings-grid">
+        <article class="card">
+          <div class="card-head"><div><h3>Appearance</h3><p>Make Flowra yours</p></div></div>
+          <label class="setting-row"><span><strong>Theme</strong><small>Dark is easy on the eyes at night</small></span><button class="btn btn-ghost" id="settingsTheme">☀️ Light</button></label>
+          <label class="setting-row"><span><strong>Reduce motion</strong><small>Calm down animations</small></span><input type="checkbox" id="reduceMotion"></label>
+          <label class="setting-row"><span><strong>Your name</strong><small>Used in greetings</small></span><input type="text" id="nameInput" placeholder="e.g. Nikhil" maxlength="30"></label>
+        </article>
+        <article class="card">
+          <div class="card-head"><div><h3>Your data</h3><p>Stored locally in your browser · nothing leaves your device</p></div></div>
+          <div class="btn-row"><button class="btn btn-ghost" id="exportBtn">⬇ Export JSON</button><label class="btn btn-ghost" for="importFile">⬆ Import JSON</label><input type="file" id="importFile" accept=".json" hidden></div>
+          <hr class="divider">
+          <div class="btn-row"><button class="btn btn-ghost" id="clearDoneBtn">✓ Clear completed tasks</button><button class="btn btn-danger" id="resetBtn">🗑 Reset all data</button></div>
+          <p class="hint">Tip: Export before clearing your browser cache to keep a backup.</p>
+        </article>
+        <article class="card">
+          <div class="card-head"><div><h3>Shortcuts</h3><p>Keyboard-first, always</p></div></div>
+          <ul class="shortcut-list"><li><kbd>1</kbd>–<kbd>6</kbd><span>Switch pages</span></li><li><kbd>N</kbd><span>New task</span></li><li><kbd>Space</kbd><span>Start / pause timer (on Focus page)</span></li><li><kbd>Esc</kbd><span>Close dialog</span></li></ul>
+        </article>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- TASK MODAL -->
+<div class="modal-backdrop" id="taskModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
+    <div class="modal-head"><h3 id="taskModalTitle">New task</h3><button class="icon-btn" data-close="taskModal" aria-label="Close">✕</button></div>
+    <form id="taskForm">
+      <label>Title<input type="text" id="fTitle" required maxlength="120" placeholder="What needs to be done?"></label>
+      <label>Notes<textarea id="fNotes" rows="2" maxlength="300" placeholder="Optional details…"></textarea></label>
+      <div class="form-row">
+        <label>Priority<select id="fPriority"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
+        <label>Category<select id="fCategory"><option>Work</option><option>Personal</option><option>Study</option><option>Health</option><option>Finance</option><option>Other</option></select></label>
+      </div>
+      <label>Due date<input type="date" id="fDue"></label>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-close="taskModal">Cancel</button><button type="submit" class="btn btn-primary">Save task ✓</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- HABIT MODAL -->
+<div class="modal-backdrop" id="habitModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="habitModalTitle">
+    <div class="modal-head"><h3 id="habitModalTitle">New habit</h3><button class="icon-btn" data-close="habitModal" aria-label="Close">✕</button></div>
+    <form id="habitForm">
+      <label>Habit name<input type="text" id="hName" required maxlength="60" placeholder="e.g. Morning walk"></label>
+      <label>Icon (emoji)<input type="text" id="hIcon" maxlength="4" value="🌱" placeholder="🌱"></label>
+      <label>Goal per day<select id="hGoal"><option value="1">Once a day</option><option value="2">Twice a day</option><option value="3">3 times a day</option></select></label>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-close="habitModal">Cancel</button><button type="submit" class="btn btn-primary">Save habit ✓</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+<canvas id="confettiCanvas" aria-hidden="true"></canvas>
+
+<script src="js/app.js"></script>
+</body>
+</html>

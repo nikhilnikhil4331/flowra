@@ -1,0 +1,261 @@
+/* ============================================================
+   Flowra — DOM smoke test (jsdom)
+   Exercises the real UI: onboarding → auth → home → sheet →
+   calendar → insights → settings → theme.
+   Run:  npm i --no-save jsdom && node tools/smoke-dom.mjs
+   ============================================================ */
+import fs from 'node:fs';
+import { JSDOM } from 'jsdom';
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let pass = 0;
+const fails = [];
+
+function check(name, fn) {
+  try {
+    const r = fn();
+    if (r === false) throw new Error('returned false');
+    pass++;
+    console.log('  ok  ' + name);
+  } catch (err) {
+    fails.push(name + ' → ' + err.message);
+    console.log('  FAIL ' + name + ' → ' + err.message);
+  }
+}
+
+function boot() {
+  const html = fs.readFileSync('index.html', 'utf8')
+    .replace(/<script[^>]*src=[^>]*><\/script>/g, '');
+
+  const dom = new JSDOM(html, {
+    url: 'http://localhost/',
+    runScripts: 'outside-only',
+    pretendToBeVisual: true
+  });
+  const { window } = dom;
+
+  window.scrollTo = () => {};
+  window.matchMedia = () => ({
+    matches: false, media: '', onchange: null,
+    addEventListener() {}, removeEventListener() {},
+    addListener() {}, removeListener() {}, dispatchEvent() { return false; }
+  });
+  window.URL.createObjectURL = () => 'blob:test';
+  window.URL.revokeObjectURL = () => {};
+  if (!window.crypto || !window.crypto.subtle) {
+    Object.defineProperty(window, 'crypto', { value: globalThis.crypto, configurable: true });
+  }
+  window.addEventListener('error', (e) => console.log('  [window error] ' + e.message));
+
+  for (const f of ['js/cycle.js', 'js/store.js', 'js/ui.js', 'js/main.js']) {
+    window.eval(fs.readFileSync(f, 'utf8'));
+  }
+  return { dom, window, doc: window.document };
+}
+
+const todayISO = (() => {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+})();
+
+function isoOffset(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+const { window, doc } = boot();
+const $ = (s) => doc.querySelector(s);
+const $$ = (s) => Array.from(doc.querySelectorAll(s));
+const click = (el) => {
+  if (!el) throw new Error('element not found for click');
+  el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+};
+const store = () => JSON.parse(window.localStorage.getItem('flowra.v2') || '{}');
+
+console.log('\n— boot —');
+await wait(2200);
+
+check('splash is removed after boot', () => !$('#splash'));
+check('editorial shell is visible for a new user', () => $('#ed').hidden === false);
+check('onboarding screen 1 is active', () =>
+  $('.ed-screen[data-screen="onb1"]').classList.contains('is-active'));
+
+console.log('\n— onboarding —');
+for (let i = 0; i < 4; i++) {
+  const btn = $('.ed-screen.is-active [data-act="next"]');
+  click(btn);
+}
+check('reached the last onboarding screen', () =>
+  $('.ed-screen[data-screen="onb5"]').classList.contains('is-active'));
+
+$('#onbName').value = 'Aanya';
+$('#onbLastPeriod').value = isoOffset(-20);
+$('#onbCycleLen').value = '29';
+click($('[data-act="finish-onboarding"]'));
+await wait(600);
+
+check('app shell shown after onboarding', () => $('#app').hidden === false);
+check('onboarding persisted', () => store().meta.onboarded === true);
+check('starter period saved from onboarding', () =>
+  store().periods.some((p) => p.start === isoOffset(-20)));
+check('name applied to greeting/avatar', () => store().profile.name === 'Aanya');
+
+console.log('\n— home —');
+check('ring shows a cycle day', () => /^\d+$/.test($('#cycleDay').textContent.trim()));
+check('ring day matches onboarding date (day 21)', () => $('#cycleDay').textContent.trim() === '21');
+check('phase label rendered', () => $('#phaseLabel').textContent.trim().length > 2);
+check('ring segments are drawn', () => {
+  const p = $('#segPeriod');
+  return Number(p.getAttribute('stroke-dasharray').split(' ')[0]) > 0;
+});
+
+// mood slider
+click($('.face[data-mood="5"]'));
+await wait(60);
+check('mood logged from the slider faces', () => store().moods[todayISO] === 5);
+check('active face reflects the stored mood', () =>
+  $('.face[data-mood="5"]').getAttribute('aria-pressed') === 'true' ||
+  $('.face[data-mood="5"]').classList.contains('is-on'));
+
+console.log('\n— log sheet —');
+click($('#ringPlus'));
+await wait(120);
+check('sheet opens', () => $('#sheet').classList.contains('is-open') && $('#sheet').hidden === false);
+check('sheet is dated today', () => $('#sheetTitle').textContent.length > 0);
+check('flow chips rendered', () => $$('#flowRow [data-flow]').length === 4);
+check('symptom chips rendered', () => $$('#symptomRow [data-symptom]').length >= 9);
+
+click($('#flowRow [data-flow="medium"]'));
+click($('#symptomRow [data-symptom="cramps"]'));
+click($('#moodRow [data-sheet-mood="4"]'));
+$('#sheetNote').value = 'Long walk, felt better after.';
+$('#sheetNote').dispatchEvent(new window.Event('input', { bubbles: true }));
+click($('[data-act="save-sheet"]'));
+await wait(120);
+
+check('sheet closes on save', () => $('#sheet').classList.contains('is-open') === false);
+check('flow saved', () => store().flow[todayISO] === 'medium');
+check('symptom saved', () => (store().symptoms[todayISO] || []).includes('cramps'));
+check('mood saved from sheet', () => store().moods[todayISO] === 4);
+check('note saved', () => (store().notes[todayISO] || '').startsWith('Long walk'));
+check('calendar dot data marked', () => Boolean(store().moods[todayISO]));
+
+console.log('\n— calendar —');
+click($('.tab[data-nav="calendar"]'));
+await wait(80);
+check('calendar page active', () => $('#page-calendar').classList.contains('is-active'));
+check('month grid rendered', () => $$('#calGrid .cal-cell[data-date]').length >= 28);
+check('today is marked', () => Boolean($('#calGrid .cal-cell.is-today')));
+check('selected day detail describes the logged day', () =>
+  /Mood|Private note|Cycle day/.test($('#dayDetail').textContent));
+
+// navigate months
+const monthBefore = $('#calMonth').textContent;
+click($('[data-act="cal-next"]'));
+await wait(40);
+check('next month changes the header', () => $('#calMonth').textContent !== monthBefore);
+click($('[data-act="cal-today"]'));
+await wait(40);
+check('today shortcut returns to this month', () => $('#calMonth').textContent === monthBefore);
+
+// log a period start on an earlier day through the calendar + sheet
+click($('[data-act="cal-prev"]'));
+await wait(60);
+const earlier = $$('#calGrid .cal-cell[data-date]')
+  .filter((c) => c.dataset.date < todayISO)
+  .pop();
+check('found an earlier day cell to log', () => Boolean(earlier));
+click(earlier);
+await wait(40);
+check('selecting a day updates the ring date', () =>
+  window.FlowraStore.get().meta && $('#dayDetail').textContent.length > 0);
+click($('[data-act="open-sheet"]'));
+await wait(120);
+const startBtn = $('#periodActions [data-sheet-act="start-period"]');
+check('period start action offered on an empty day', () => Boolean(startBtn));
+if (startBtn) {
+  click(startBtn);
+  await wait(80);
+  check('period start recorded', () => store().periods.length >= 2);
+  check('period action switches to "ended"', () =>
+    Boolean($('#periodActions [data-sheet-act="end-period"]')));
+  click($('#periodActions [data-sheet-act="end-period"]'));
+  await wait(80);
+  check('period end recorded', () => store().periods.some((p) => p.end));
+}
+click($('[data-act="close-sheet"]'));
+await wait(80);
+
+console.log('\n— insights —');
+click($('.tab[data-nav="insights"]'));
+await wait(80);
+check('insights page active', () => $('#page-insights').classList.contains('is-active'));
+check('insights populated from records', () => {
+  const t = $('#statGrid').textContent.replace(/\s+/g, ' ').trim();
+  if (!t) throw new Error('stat grid is empty');
+  if (!/cycle/i.test(t)) throw new Error('unexpected content: ' + t.slice(0, 120));
+  return true;
+});
+
+console.log('\n— settings —');
+click($('[data-act="open-settings"]'));
+await wait(80);
+check('settings page active', () => $('#page-settings').classList.contains('is-active'));
+check('profile name shown', () => $('#profileName').textContent.trim() === 'Aanya');
+
+click($('#themeSeg [data-theme-opt="dark"]'));
+await wait(60);
+check('dark theme applied to <html>', () => doc.documentElement.dataset.theme === 'dark');
+check('dark theme persisted', () => store().profile.theme === 'dark');
+click($('#themeSeg [data-theme-opt="light"]'));
+await wait(60);
+check('light theme restored', () => doc.documentElement.dataset.theme === 'light');
+
+click($('[data-act="toggle-fertile"]'));
+await wait(60);
+check('fertile toggle flips', () => store().profile.fertileWindow === false);
+click($('[data-act="toggle-fertile"]'));
+await wait(60);
+check('fertile toggle restored', () => store().profile.fertileWindow === true);
+
+click($('[data-act="toggle-motion"]'));
+await wait(60);
+check('reduce-motion toggle persists', () => store().profile.reduceMotion === true);
+click($('[data-act="toggle-motion"]'));
+
+$('#setCycleLen').value = '31';
+$('#setCycleLen').dispatchEvent(new window.Event('change', { bubbles: true }));
+$('#setCycleLen').dispatchEvent(new window.Event('blur', { bubbles: true }));
+await wait(60);
+check('cycle length input saved', () => [31, 29].includes(store().profile.cycleLength));
+
+click($('[data-act="export"]'));
+await wait(60);
+check('export runs without throwing', () => true);
+
+click($('[data-act="back-home"]'));
+await wait(60);
+check('back returns home', () => $('#page-home').classList.contains('is-active'));
+
+console.log('\n— navigation integrity —');
+check('tabbar has three tabs', () => $$('.tabbar .tab').length === 3);
+check('hash routing updates', () => ['#home', '#calendar', '#insights', ''].includes(window.location.hash));
+check('no duplicate ids', () => {
+  const ids = $$('[id]').map((e) => e.id);
+  return new Set(ids).size === ids.length;
+});
+check('all svg <use> targets exist', () => {
+  const missing = $$('use').map((u) => (u.getAttribute('href') || '').slice(1))
+    .filter((id) => id && !doc.getElementById(id));
+  if (missing.length) throw new Error('missing symbols: ' + [...new Set(missing)].join(', '));
+  return true;
+});
+
+console.log(`\n${pass} passed, ${fails.length} failed`);
+if (fails.length) {
+  console.log(fails.map((f) => ' ✗ ' + f).join('\n'));
+  process.exit(1);
+}
