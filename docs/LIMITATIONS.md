@@ -28,7 +28,7 @@ Written to be accurate rather than flattering.
 | App lock / PIN | **Not implemented.** It is not offered as a dead toggle. |
 | Language switch | English only. The Settings row states this rather than shipping an empty picker. |
 | Routines, focus timer, journal | Live in the preserved `life.html` (Settings → Life & routines), not merged into the new app |
-| Native wrapping (iOS/Android) | Not attempted; the app is a PWA and makes no native claims |
+| Native wrapping | Android ships as a Capacitor APK (debug-signed, see below). iOS is not built — it needs macOS. |
 
 ## Verification gaps
 
@@ -42,6 +42,21 @@ Written to be accurate rather than flattering.
 - **No real-device pass.** Safe-area insets, iOS scroll bounce, Android back gesture
   and PWA install flows were written defensively (`env(safe-area-inset-*)`,
   `100dvh`, `overscroll-behavior`) but not tested on hardware.
+
+## The Android build
+
+- **Debug-signed.** The APK in each release is signed with the standard Android debug
+  key, so it installs after allowing "unknown apps" but cannot be uploaded to Play. A
+  store release needs your own keystore, a `release` build type and your own signing
+  config — deliberately not committed here.
+- **One platform.** No iOS build: it needs macOS and Xcode. `npx cap add ios` on a Mac
+  should produce the same shell from the same `www/`.
+- **Reminders are the OS's, the rest is the WebView's.** A daily 20:00 local notification
+  is scheduled through `@capacitor/local-notifications`; the context-aware reminders
+  ("tomorrow is the day you usually note") still depend on the app being opened, because
+  they need the cycle engine to run.
+- **The download cannot be verified from the build sandbox.** CI proves the APK compiles
+  and uploads it; nobody has installed the artifact on a physical phone yet.
 
 ## Known rough edges
 

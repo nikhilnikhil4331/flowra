@@ -4,7 +4,7 @@
  * into the native shell. This builds `www/` from the same files the PWA ships —
  * nothing is edited, nothing is duplicated in git (www/ is ignored).
  */
-import { cp, mkdir, rm, readdir, stat } from 'node:fs/promises';
+import { cp, mkdir, rm, readdir, stat, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 
 const OUT = 'www';
@@ -34,6 +34,20 @@ const walk = async (dir) => {
   }
   return out;
 };
+// keep the Android shell's version in lock-step with package.json
+const pkg = JSON.parse(await readFile('package.json', 'utf8'));
+const [maj, min, pat] = pkg.version.split('.').map(Number);
+const versionCode = maj * 10000 + min * 100 + pat;
+const gradlePath = 'android/app/build.gradle';
+if (existsSync(gradlePath)) {
+  let gradle = await readFile(gradlePath, 'utf8');
+  gradle = gradle
+    .replace(/versionCode \d+/, `versionCode ${versionCode}`)
+    .replace(/versionName "[^"]*"/, `versionName "${pkg.version}"`);
+  await writeFile(gradlePath, gradle);
+  console.log(`android version → ${pkg.version} (code ${versionCode})`);
+}
+
 const files = await walk(OUT);
 const bytes = files.reduce((n, [, size]) => n + size, 0);
 console.log(`www/ built — ${files.length} files, ${(bytes / 1024).toFixed(0)} KB`);

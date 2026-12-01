@@ -124,6 +124,19 @@ def foreground(size):
     return canvas.resize((size, size), Image.LANCZOS)
 
 
+def status_icon(size):
+    """Monochrome silhouette for the notification shade — white on transparent."""
+    big = size * S
+    canvas = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    pad = big * 0.12
+    draw_mark(canvas, (pad, pad, big - pad, big - pad))
+    # keep only the alpha, painted white
+    alpha = canvas.getchannel("A")
+    white = Image.new("RGBA", (big, big), (255, 255, 255, 0))
+    white.putalpha(alpha)
+    return white.resize((size, size), Image.LANCZOS)
+
+
 def splash(size):
     w, h = size
     big = Image.new("RGB", (w * 2, h * 2), CREAM_FLAT)
@@ -146,6 +159,12 @@ def main():
         launcher(launcher_px, "circle").save(mipmap / "ic_launcher_round.png")
         foreground(fg_px).save(mipmap / "ic_launcher_foreground.png")
         print(f"  mipmap-{name}: {launcher_px}px icon, {fg_px}px foreground")
+
+    for name, scale in DENSITIES.items():
+        drawable = RES / f"drawable-{name}"
+        drawable.mkdir(parents=True, exist_ok=True)
+        status_icon(round(24 * scale)).save(drawable / "ic_stat_flowra.png")
+    print("  notification icon: 5 densities")
 
     splashes = sorted(RES.glob("drawable*/splash.png"))
     for path in splashes:

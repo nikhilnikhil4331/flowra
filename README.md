@@ -5,7 +5,7 @@ record kept on your own device — no account, no server, no tracking.
 
 [![CI](https://github.com/nikhilnikhil4331/flowra/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nikhilnikhil4331/flowra/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3B3B33.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.0.1-EA0A6D.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.1.0-EA0A6D.svg)](CHANGELOG.md)
 [![Installable PWA](https://img.shields.io/badge/PWA-installable-F0F0F2.svg)](manifest.webmanifest)
 
 ![Flowra screens](shots/flowra-ui-board.png)
@@ -32,6 +32,16 @@ linked from *Settings → Life & routines*.
 - **Feel** — soft neumorphic surfaces, tones and haptics on logging (both optional), and
   five animated mood faces drawn as inline SVG — no GIFs, no image requests.
 
+## Install it on a phone
+
+**Android APK** — grab `flowra-<version>.apk` from the
+[latest release](https://github.com/nikhilnikhil4331/flowra/releases/latest), open it on
+the phone, allow "install unknown apps" when asked, and install. It is the same app as
+the web build, wrapped in a Capacitor shell (debug-signed, so not a Play Store upload).
+
+**iPhone / no APK** — open the hosted site and use *Add to Home Screen*; the PWA path
+below works everywhere.
+
 ## Install it like an app
 
 Flowra is a standard PWA: no build step, no package manager needed to run it.
@@ -54,13 +64,36 @@ icons and a service-worker cache are already in place, so it opens offline after
 from `file://`, where the worker is skipped and account hashing falls back to a
 non-crypto hash.
 
+## Build the Android app
+
+The native project lives in `android/` and holds **no UI of its own** — it loads the same
+`index.html`, CSS and JS. `www/` is generated from those files so the shell never drifts.
+
+```bash
+npm install
+npm run android:sync     # build www/ + copy it into the native project
+npm run android:apk      # needs JDK 21 + Android SDK 35 → android/app/build/outputs/apk/debug/
+npm run android:open     # or open the project in Android Studio
+```
+
+`npm run build:www` also writes `versionCode`/`versionName` from `package.json`, so the
+APK version can never drift from the release. Launcher icons and the eleven splash
+screens are generated from the mark:
+
+```bash
+/tmp/.pdfenv/bin/python tools/make-android-assets.py
+```
+
+CI builds the APK on every push that touches the app and attaches it to releases
+(`.github/workflows/android.yml`, `.github/workflows/release.yml`).
+
 ## Verify it
 
 ```bash
 npm test              # 19 cycle-engine tests, zero dependencies
 npm run lint:css      # balanced CSS, no orphan declarations
 npm install           # jsdom, only for the DOM test (Node 22.22+)
-npm run test:dom      # 96 checks against the real markup
+npm run test:dom      # 101 checks against the real markup
 npm run check         # all three
 ```
 
@@ -87,6 +120,8 @@ Node 20 and 22, and the DOM smoke test on Node 22 (jsdom 31 requires 22.22+).
 flowra/
 ├── index.html               the app: splash, onboarding, auth, home, calendar, insights, settings
 ├── life.html                the previous Flowra (tasks, habits, focus timer, journal) — kept as-is
+├── android/                 Capacitor shell (no UI of its own) — builds the APK
+├── capacitor.config.json    appId app.flowra.tracker, webDir www/
 ├── manifest.webmanifest     PWA manifest
 ├── sw.js                    offline cache (shell + assets)
 ├── icons/                   app icons (SVG source + PNG exports, incl. maskable)
@@ -103,7 +138,9 @@ flowra/
 │   └── app.js               legacy logic for life.html
 ├── tests/cycle.test.mjs     19 engine tests (node --test, no dependencies)
 ├── tools/
-│   ├── smoke-dom.mjs        96-check DOM smoke test (needs jsdom)
+│   ├── smoke-dom.mjs        101-check DOM smoke test (needs jsdom)
+│   ├── build-www.mjs        builds www/ for the Android shell + syncs the version
+│   ├── make-android-assets.py  launcher icons, splash screens, status-bar icon
 │   ├── css-check.mjs        structural CSS check
 │   ├── mockups/             render generators for shots/*.png
 │   └── make_report_pdf.py   generator for the old Flowra-Report.pdf

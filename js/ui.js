@@ -94,6 +94,10 @@
     bindCare();
     renderAll();
     renderNotifyStatus();
+    if (nativeNotifications()) {
+      refreshNativePermission();
+      scheduleNativeDaily(profile().notifications === true);
+    }
     startReminders();
   }
 
@@ -1183,13 +1187,11 @@
         if (act === 'toggle-notify') {
           const next = !profile().notifications;
           S.update((s) => { s.profile.notifications = next; });
-          if (next && notifySupported() && notifyPermission() === 'default') {
-            global.Notification.requestPermission().then((perm) => {
-              renderNotifyStatus();
-              if (perm === 'granted') {
-                pushNotification('Flowra', 'Reminders are on. This is exactly what a preview looks like.');
-              }
-            }).catch(() => {});
+          if (next) {
+            scheduleNativeDaily(true);
+            if (notifyPermission() === 'default') requestNotificationPermission();
+          } else {
+            scheduleNativeDaily(false);
           }
           renderSettings();
           toast(next ? 'Reminders on — previews stay discreet' : 'Reminders off');
@@ -1433,12 +1435,95 @@
   /* =========================================================
      NOTIFICATIONS
      ========================================================= */
+  /* On Android the app runs inside a Capacitor WebView, where the web
+     Notification API is not wired up. The native plugin is preferred when present
+     and the web API stays as the fallback for the browser build. */
+  let nativeNotePermission = null;
+
+  function nativeNotifications() {
+    const C = global.Capacitor;
+    if (!C || typeof C.isNativePlatform !== 'function' || !C.isNativePlatform()) return null;
+    return (C.Plugins && C.Plugins.LocalNotifications) || null;
+  }
+
+  function refreshNativePermission() {
+    const LN = nativeNotifications();
+    if (!LN) return;
+    try {
+      const done = LN.checkPermissions();
+      if (done && done.then) {
+        done.then((r) => {
+          nativeNotePermission = (r && r.display) || null;
+          renderNotifyStatus();
+        }).catch(() => {});
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function requestNotificationPermission() {
+    const LN = nativeNotifications();
+    if (LN) {
+      try {
+        const done = LN.requestPermissions();
+        if (done && done.then) {
+          done.then((r) => {
+            nativeNotePermission = (r && r.display) || 'denied';
+            renderNotifyStatus();
+            if (nativeNotePermission === 'granted') {
+              pushNotification('Flowra', 'Reminders are on. This is what a preview looks like.');
+              scheduleNativeDaily(true);
+            }
+          }).catch(() => {});
+        }
+      } catch (e) { /* ignore */ }
+      return;
+    }
+    if (typeof global.Notification !== 'undefined' && global.Notification.permission === 'default') {
+      global.Notification.requestPermission().then((perm) => {
+        renderNotifyStatus();
+        if (perm === 'granted') {
+          pushNotification('Flowra', 'Reminders are on. This is exactly what a preview looks like.');
+        }
+      }).catch(() => {});
+    }
+  }
+
+  /* A real scheduled reminder for the native shell: a daily evening nudge that
+     fires whether or not the app is open. The browser build keeps its in-page
+     scheduler instead. */
+  function scheduleNativeDaily(on) {
+    const LN = nativeNotifications();
+    if (!LN) return;
+    const id = 1001;
+    try {
+      const cancel = LN.cancel({ notifications: [{ id }] });
+      if (cancel && cancel.then) cancel.catch(() => {});
+      if (!on) return;
+      const scheduled = LN.schedule({
+        notifications: [{
+          id,
+          title: 'Flowra',
+          body: 'Two quiet minutes to note how today felt.',
+          smallIcon: 'ic_stat_flowra',
+          iconColor: '#EA0A6D',
+          schedule: { on: { hour: 20, minute: 0 }, allowWhileIdle: true }
+        }]
+      });
+      if (scheduled && scheduled.then) scheduled.catch(() => {});
+    } catch (e) { /* ignore */ }
+  }
+
   function notifySupported() {
-    return typeof global.Notification !== 'undefined';
+    return !!nativeNotifications() || typeof global.Notification !== 'undefined';
   }
 
   function notifyPermission() {
-    if (!notifySupported()) return 'unsupported';
+    if (nativeNotifications()) {
+      if (nativeNotePermission === 'granted') return 'granted';
+      if (nativeNotePermission === 'denied') return 'denied';
+      return 'default';
+    }
+    if (typeof global.Notification === 'undefined') return 'unsupported';
     return global.Notification.permission;
   }
 
@@ -1450,9 +1535,9 @@
     const on = profile().notifications === true;
     const map = {
       granted: on ? 'On — reminders can appear even when this tab is in the background' : 'Allowed by the browser, but reminders are switched off',
-      denied: 'Blocked in the browser — enable notifications for this site to use them',
+      denied: 'Blocked — allow notifications for Flowra in system settings to use them',
       default: on ? 'Waiting for your browser permission' : 'Off — switch reminders on to allow them',
-      unsupported: 'This browser has no notification support'
+      unsupported: 'This device has no notification support'
     };
     status.textContent = map[perm] || map.default;
     badge.textContent = on && perm === 'granted' ? 'on' : (perm === 'denied' ? 'blocked' : 'off');
@@ -1460,6 +1545,24 @@
 
   function pushNotification(title, body) {
     if (!notifySupported() || notifyPermission() !== 'granted') return false;
+
+    const LN = nativeNotifications();
+    if (LN) {
+      try {
+        const sent = LN.schedule({
+          notifications: [{
+            id: Math.floor(Date.now() / 1000) % 100000 + 10,
+            title,
+            body,
+            smallIcon: 'ic_stat_flowra',
+            iconColor: '#EA0A6D'
+          }]
+        });
+        if (sent && sent.catch) sent.catch(() => {});
+        return true;
+      } catch (e) { return false; }
+    }
+
     try {
       const n = new global.Notification(title, {
         body,
@@ -1568,6 +1671,6 @@
     init, renderAll, syncView, openSheet, closeSheet, toast,
     view, MOODS, FLOW, SYMPTOMS, renderRing, renderCalendar,
     openCare, closeCare, sound, haptic, renderFaces, renderMoodPreview, renderMood,
-    pushNotification, renderNotifyStatus
+    pushNotification, renderNotifyStatus, refreshNativePermission, scheduleNativeDaily
   };
 })(typeof window !== 'undefined' ? window : globalThis);
