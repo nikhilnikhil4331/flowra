@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flowra — cycle tracking, calmly</title>
+<meta name="description" content="Flowra is a calm, private cycle tracker. Understand your rhythm, log how you feel, and keep your data on your own device.">
+<meta name="theme-color" content="#F0F0F2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Flowra">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/editorial.css">
+<link rel="stylesheet" href="css/ui.css">
+</head>
+<body>
+
+<!-- ============================ ICONS ============================ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1z"/>
+    </symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>
+      <circle cx="12" cy="15" r="1.6"/>
+    </symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 18.5h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.5.4.8 1 .8 1.6v.5h5.4v-.5c0-.6.3-1.2.8-1.6A6 6 0 0 0 12 3"/>
+    </symbol>
+    <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path d="M12 6.5v11M6.5 12h11"/>
+    </symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path d="M6.5 12h11"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <path d="m7 7 10 10M17 7 7 17"/>
+    </symbol>
+    <symbol id="i-chev-l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></symbol>
+    <symbol id="i-chev-r" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10 6 6 6-6 6"/></symbol>
+    <symbol id="i-chev-d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 10 6 6 6-6"/></symbol>
+    <symbol id="i-droplet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3.5c3.2 3.4 5.5 6 5.5 9a5.5 5.5 0 0 1-11 0c0-3 2.3-5.6 5.5-9"/>
+    </symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 20s-7.2-4.3-7.2-9.1A4.1 4.1 0 0 1 12 8a4.1 4.1 0 0 1 7.2 2.9C19.2 15.7 12 20 12 20"/>
+    </symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M18 16v-5a6 6 0 1 0-12 0v5l-1.6 2.2A1 1 0 0 0 5.2 20h13.6a1 1 0 0 0 .8-1.8z"/>
+      <path d="M9.6 20a2.6 2.6 0 0 0 4.8 0"/>
+    </symbol>
+    <symbol id="i-cycle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4.5V9h-4.5"/>
+    </symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 19c0-7 5-12 14-13 .5 8-4.5 14-11.5 14"/><path d="M5 19c2.5-4 5.5-6.5 9-8"/>
+    </symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4.5" y="10" width="15" height="10.5" rx="3"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 4v10m0 0 3.5-3.5M12 14l-3.5-3.5M5 18.5h14"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 7h14M9.5 7V5h5v2M7 7l.8 12h8.4L17 7M10.5 10.5v5M13.5 10.5v5"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>
+    </symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3.5" y="5" width="17" height="12" rx="2.5"/><path d="M8 20.5h8"/>
+    </symbol>
+    <symbol id="i-pill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3.2" y="8.4" width="17.6" height="7.2" rx="3.6" transform="rotate(-40 12 12)"/><path d="M9.4 9.4l5.2 5.2"/>
+    </symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 4.5v5M12 14.5v5M4.5 12h5M14.5 12h5"/>
+    </symbol>
+    <!-- mood faces (1 = very low … 5 = very good) -->
+    <symbol id="f1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="12" cy="12" r="9"/><path d="M8.5 15.5c1.6-2.2 5.4-2.2 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/>
+    </symbol>
+    <symbol id="f2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="12" cy="12" r="9"/><path d="M9 15.2c1.4-1 4.6-1 6 0"/><path d="M9 9.5h.01M15 9.5h.01"/>
+    </symbol>
+    <symbol id="f3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="12" cy="12" r="9"/><path d="M9 15h6"/><path d="M9 9.5h.01M15 9.5h.01"/>
+    </symbol>
+    <symbol id="f4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="12" cy="12" r="9"/><path d="M8.8 14.4c1.5 1.2 4.9 1.2 6.4 0"/><path d="M9 9.5h.01M15 9.5h.01"/>
+    </symbol>
+    <symbol id="f5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="12" cy="12" r="9"/><path d="M8.4 13.8c1.2 2.2 6 2.2 7.2 0"/><path d="M9 9.5h.01M15 9.5h.01"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ============================ SPLASH ============================ -->
+<div class="splash" id="splash" aria-hidden="true">
+  <div style="display:grid;justify-items:center">
+    <svg class="splash-mark" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+      <circle cx="50" cy="50" r="38" stroke="#3B3B33" stroke-width="1.4" opacity=".35"/>
+      <path d="M22 54c8-16 16-16 24 0s16 16 24 0" stroke="#F52C87" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <div class="splash-word">Flowra</div>
+  </div>
+</div>
+
+<!-- ============================ EDITORIAL FLOW ============================ -->
+<div class="ed" id="ed" hidden>
+
+  <!-- onboarding 01 -->
+  <section class="ed-screen" data-screen="onb1" aria-label="Welcome">
+    <div class="ed-top">
+      <div class="ed-brand"><span class="dot"></span>flowra</div>
+      <button class="ed-skip" data-act="skip-onboarding">Skip</button>
+    </div>
+    <div class="stage">
+      <div class="collage">
+        <div class="disc"></div>
+        <div class="ring-thin"></div>
+        <svg class="art" viewBox="0 0 200 200" aria-hidden="true">
+          <g fill="#8E9289">
+            <path d="M100 168c-4-30-6-62-6-96 0-8 2-14 6-18 4 4 6 10 6 18 0 34-2 66-6 96z"/>
+            <path d="M98 96C74 92 58 76 54 50c26 0 44 14 48 40z" opacity=".9"/>
+            <path d="M102 104c24-4 40-20 44-46-26 0-42 16-44 42z" opacity=".75"/>
+            <path d="M99 118c-20 2-36 12-46 30 22 4 38-6 48-24z" opacity=".62"/>
+          </g>
+          <g fill="#6F746C" opacity=".5">
+            <path d="M96 150c-2-10-2-20-1-30 6 8 8 18 7 28z"/>
+          </g>
+        </svg>
+        <div class="torn"></div>
+        <span class="strip s1"></span><span class="strip s2"></span>
+        <span class="caption">Est. 2026 — personal rhythm</span>
+      </div>
+    </div>
+    <div class="ed-copy">
+      <p class="ed-kicker">Chapter one</p>
+      <h1 class="ed-title">Every body has its own <em>rhythm.</em></h1>
+      <p class="ed-body">Flowra learns the shape of your cycle as you log it — no averages assumed, no numbers invented.</p>
+      <div class="ed-foot">
+        <div class="dots" data-dots><i class="on"></i><i></i><i></i><i></i><i></i></div>
+        <button class="btn-ed pink" data-act="next">Begin <svg width="15" height="15"><use href="#i-chev-r"/></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- onboarding 02 -->
+  <section class="ed-screen" data-screen="onb2" aria-label="Patterns">
+    <div class="ed-top">
+      <div class="ed-brand"><span class="dot"></span>flowra</div>
+      <button class="ed-skip" data-act="skip-onboarding">Skip</button>
+    </div>
+    <div class="stage">
+      <div class="collage">
+        <div class="disc"></div>
+        <div class="ring-thin"></div>
+        <svg class="art" viewBox="0 0 200 200" aria-hidden="true">
+          <g fill="none" stroke="#8E9289" stroke-width="1.6">
+            <circle cx="100" cy="86" r="46"/>
+            <path d="M100 40a46 46 0 0 1 0 92 46 46 0 0 1 0-92" fill="#A9ADA3" stroke="none" opacity=".55"/>
+            <circle cx="100" cy="86" r="30" fill="#E7E3D8" stroke="none"/>
+          </g>
+          <g fill="#6F746C" opacity=".8">
+            <circle cx="46" cy="46" r="7"/><circle cx="154" cy="52" r="4"/><circle cx="150" cy="140" r="6"/>
+            <circle cx="44" cy="136" r="3.4"/>
+          </g>
+          <path d="M100 132c0 18 6 26 20 32" stroke="#8E9289" stroke-width="1.4" fill="none"/>
+          <path d="M118 164c-8-2-14-6-18-12 8-2 14 2 18 12z" fill="#8E9289"/>
+        </svg>
+        <div class="torn"></div>
+        <span class="caption">Phase · phase · phase</span>
+      </div>
+    </div>
+    <div class="ed-copy">
+      <p class="ed-kicker">Chapter two</p>
+      <h1 class="ed-title">Understand your <em>patterns.</em></h1>
+      <p class="ed-body">Cycle length, period days, mood and symptoms — over time they become a picture only you can read.</p>
+      <div class="ed-foot">
+        <div class="dots" data-dots><i></i><i class="on"></i><i></i><i></i><i></i></div>
+        <button class="btn-ed pink" data-act="next">Next <svg width="15" height="15"><use href="#i-chev-r"/></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- onboarding 03 -->
+  <section class="ed-screen" data-screen="onb3" aria-label="Privacy">
+    <div class="ed-top">
+      <div class="ed-brand"><span class="dot"></span>flowra</div>
+      <button class="ed-skip" data-act="skip-onboarding">Skip</button>
+    </div>
+    <div class="stage">
+      <div class="collage">
+        <div class="disc"></div>
+        <div class="ring-thin"></div>
+        <svg class="art" viewBox="0 0 200 200" aria-hidden="true">
+          <path d="M100 26c22 0 38 16 38 38v20h-76V64c0-22 16-38 38-38z" fill="none" stroke="#8E9289" stroke-width="1.8"/>
+          <rect x="52" y="84" width="96" height="74" rx="14" fill="#A9ADA3" opacity=".85"/>
+          <circle cx="100" cy="118" r="9" fill="#E7E3D8"/>
+          <rect x="96" y="124" width="8" height="18" rx="4" fill="#E7E3D8"/>
+          <path d="M56 60c10-16 24-24 44-24" stroke="#6F746C" stroke-width="1.2" fill="none" opacity=".6"/>
+        </svg>
+        <div class="torn"></div>
+        <span class="caption">On this device only</span>
+      </div>
+    </div>
+    <div class="ed-copy">
+      <p class="ed-kicker">Chapter three</p>
+      <h1 class="ed-title">Your body. Your <em>data.</em></h1>
+      <p class="ed-body">Everything stays on this device by default. No ads, no trackers, no sharing — export or delete it whenever you want.</p>
+      <div class="ed-foot">
+        <div class="dots" data-dots><i></i><i></i><i class="on"></i><i></i><i></i></div>
+        <button class="btn-ed pink" data-act="next">Next <svg width="15" height="15"><use href="#i-chev-r"/></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- onboarding 04 -->
+  <section class="ed-screen" data-screen="onb4" aria-label="Preferences">
+    <div class="ed-top">
+      <div class="ed-brand"><span class="dot"></span>flowra</div>
+      <button class="ed-skip" data-act="skip-onboarding">Skip</button>
+    </div>
+    <div class="stage" style="padding:0 26px; align-items:start">
+      <div style="width:100%;max-width:420px;margin-top:4px">
+        <p class="ed-kicker">Chapter four</p>
+        <h1 class="ed-title" style="font-size:clamp(26px,7.6vw,30px);max-width:16ch">Make Flowra <em>yours.</em></h1>
+        <p class="ed-body">Two choices — both can change later in settings.</p>
+
+        <div class="pref-list">
+          <div class="set-row" style="border-bottom:1px solid rgba(59,59,51,.12);padding:14px 0">
+            <div class="lbl">
+              <strong style="font-size:13.5px;color:var(--ink)">Show estimated fertile window</strong>
+              <small style="font-size:11.5px;color:rgba(59,59,51,.55)">A rough, clearly-labelled estimate — never birth control</small>
+            </div>
+            <button class="switch" id="onbFertile" role="switch" aria-checked="true" aria-label="Show estimated fertile window"></button>
+          </div>
+          <div class="set-row" style="border-bottom:0;padding:14px 0">
+            <div class="lbl">
+              <strong style="font-size:13.5px;color:var(--ink)">Discreet notifications</strong>
+              <small style="font-size:11.5px;color:rgba(59,59,51,.55)">Previews never mention cycle or period</small>
+            </div>
+            <button class="switch" id="onbDiscreet" role="switch" aria-checked="true" aria-label="Discreet notifications"></button>
+          </div>
+        </div>
+
+        <div class="field" style="margin-top:18px">
+          <label for="onbName">What should we call you?</label>
+          <input class="input-ed" id="onbName" type="text" maxlength="24" placeholder="Optional — first name" autocomplete="given-name">
+        </div>
+      </div>
+    </div>
+    <div class="ed-copy">
+      <div class="ed-foot" style="margin-top:10px">
+        <div class="dots" data-dots><i></i><i></i><i></i><i class="on"></i><i></i></div>
+        <button class="btn-ed pink" data-act="next">Continue <svg width="15" height="15"><use href="#i-chev-r"/></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- onboarding 05 -->
+  <section class="ed-screen" data-screen="onb5" aria-label="Your baseline">
+    <div class="ed-top">
+      <div class="ed-brand"><span class="dot"></span>flowra</div>
+      <button class="ed-skip" data-act="skip-onboarding">Skip</button>
+    </div>
+    <div class="stage" style="padding:0 26px; align-items:start">
+      <div style="width:100%;max-width:420px">
+        <p class="ed-kicker">Chapter five</p>
+        <h1 class="ed-title" style="font-size:clamp(26px,7.6vw,30px);max-width:17ch">One last thing — your baseline.</h1>
+        <p class="ed-body">If you know roughly when your last period started, Flowra can show a starting estimate. Not sure? Skip it — log when it happens.</p>
+
+        <div class="field">
+          <label for="onbLastPeriod">Last period started</label>
+          <input class="input-ed" id="onbLastPeriod" type="date">
+        </div>
+        <div class="field">
+          <label for="onbCycleLen">Usual cycle length</label>
+          <input class="input-ed" id="onbCycleLen" type="number" inputmode="numeric" min="18" max="60" placeholder="28 days — leave empty if unsure">
+        </div>
+        <button class="btn-ed ghost block" style="margin-top:12px" data-act="unknown-data">I don't know / irregular</button>
+        <p class="hint-ed" style="margin-top:14px">Flowra starts with estimates and replaces them with your real data as you log.</p>
+      </div>
+    </div>
+    <div class="ed-copy">
+      <div class="ed-foot" style="margin-top:10px">
+        <div class="dots" data-dots><i></i><i></i><i></i><i></i><i class="on"></i></div>
+        <button class="btn-ed pink" data-act="finish-onboarding">Enter Flowra <svg width="15" height="15"><use href="#i-chev-r"/></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- auth: login -->
+  <section class="ed-screen" data-screen="login" aria-label="Log in">
+    <div class="ed-top">
+      <div class="ed-brand"><span class="dot"></span>flowra</div>
+      <button class="ed-skip" data-act="auth-skip">Skip</button>
+    </div>
+    <div class="auth-wrap">
+      <svg class="auth-leaf" viewBox="0 0 120 160" aria-hidden="true">
+        <path d="M60 150C56 110 56 70 62 34" stroke="#B9BB9E" stroke-width="1.4" fill="none"/>
+        <path d="M62 70C44 66 32 54 28 34c20 0 32 12 34 36z" fill="#B9BB9E"/>
+        <path d="M64 44c16-4 26-14 30-32-18 0-28 12-30 32z" fill="#C4C6AC"/>
+      </svg>
+      <div class="auth-card">
+        <h1 class="auth-title">Welcome back.</h1>
+        <p class="auth-sub">Your records live on this device. A local account just locks this profile to it — cloud sync is not part of this build.</p>
+
+        <form class="auth-form" id="loginForm" novalidate>
+          <div class="field" style="margin-top:0">
+            <label for="loginEmail">Email</label>
+            <input class="input-ed" id="loginEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
+          </div>
+          <div class="field" style="margin-top:0">
+            <label for="loginPass">Password</label>
+            <input class="input-ed" id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••" minlength="8" required>
+          </div>
+          <div class="auth-row">
+            <span>Stored on this device only</span>
+            <a class="auth-link" href="#" data-act="forgot">Forgot?</a>
+          </div>
+          <div id="loginError" class="auth-error is-hidden" role="alert"></div>
+          <button class="btn-ed pink block" type="submit" style="margin-top:8px">Log in</button>
+        </form>
+
+        <div class="auth-divider">or</div>
+        <div class="auth-alt">
+          <button class="btn-ed ghost block" data-act="go-signup">Create an account</button>
+          <button class="btn-ed ghost block" data-act="auth-skip">Continue without an account</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- auth: signup -->
+  <section class="ed-screen" data-screen="signup" aria-label="Create account">
+    <div class="ed-top">
+      <div class="ed-brand"><span class="dot"></span>flowra</div>
+      <button class="ed-skip" data-act="auth-skip">Skip</button>
+    </div>
+    <div class="auth-wrap">
+      <div class="auth-card">
+        <h1 class="auth-title">Create your space.</h1>
+        <p class="auth-sub">This account is created and checked on this device only. Nothing is uploaded, and there is no server-side reset.</p>
+
+        <form class="auth-form" id="signupForm" novalidate>
+          <div class="field" style="margin-top:0">
+            <label for="signupName">Name</label>
+            <input class="input-ed" id="signupName" type="text" autocomplete="given-name" placeholder="First name" maxlength="24">
+          </div>
+          <div class="field" style="margin-top:0">
+            <label for="signupEmail">Email</label>
+            <input class="input-ed" id="signupEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
+          </div>
+          <div class="field" style="margin-top:0">
+            <label for="signupPass">Password</label>
+            <input class="input-ed" id="signupPass" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" required>
+          </div>
+          <div id="signupError" class="auth-error is-hidden" role="alert"></div>
+          <button class="btn-ed pink block" type="submit" style="margin-top:8px">Create account</button>
+        </form>
+
+        <div class="auth-divider">or</div>
+        <div class="auth-alt">
+          <button class="btn-ed ghost block" data-act="go-login">I already have an account</button>
+          <button class="btn-ed ghost block" data-act="auth-skip">Continue without an account</button>
+        </div>
+        <p class="hint-ed" style="margin-top:16px">This is an on-device account, not a server login. Flowra never sends your health records anywhere without an explicit sync toggle.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ============================ MAIN APP ============================ -->
+<main class="app" id="app" hidden>
+
+  <!-- ---------------- HOME ---------------- -->
+  <section class="page is-active" id="page-home" aria-label="Today">
+    <header class="home-head">
+      <div>
+        <p class="greet" id="greeting">Good morning, <b>Riley</b></p>
+        <h1 class="h1">Today</h1>
+      </div>
+      <button class="icon-btn-round" data-act="open-settings" aria-label="Profile and settings">
+        <svg width="22" height="22"><use href="#i-user"/></svg>
+      </button>
+    </header>
+
+    <div class="week-strip" id="weekStrip" role="tablist" aria-label="Last seven days"></div>
+
+    <div class="cycle-area">
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 260 260" role="img" aria-labelledby="ringTitle ringDesc">
+          <title id="ringTitle">Cycle ring</title>
+          <desc id="ringDesc">Recorded period days in coral, estimated fertile window in pink.</desc>
+          <defs>
+            <linearGradient id="trackGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" class="st-light"/>
+              <stop offset=".55" class="st-mid"/>
+              <stop offset="1" class="st-dark"/>
+            </linearGradient>
+            <linearGradient id="coralGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#FF8A8E"/>
+              <stop offset="1" stop-color="#FF6B70"/>
+            </linearGradient>
+            <linearGradient id="pinkGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#FBC0DE"/>
+              <stop offset="1" stop-color="#F59ACB"/>
+            </linearGradient>
+            <filter id="ringDepth" x="-25%" y="-25%" width="150%" height="150%">
+              <feDropShadow class="ring-sh-dark" dx="4" dy="5" stdDeviation="5"/>
+              <feDropShadow class="ring-sh-light" dx="-4" dy="-5" stdDeviation="5"/>
+            </filter>
+          </defs>
+          <circle class="ring-outer" cx="130" cy="130" r="104" filter="url(#ringDepth)"/>
+          <circle class="ring-track" cx="130" cy="130" r="104"/>
+          <circle class="ring-bevel" cx="130" cy="130" r="92"/>
+          <circle class="ring-bevel" cx="130" cy="130" r="116"/>
+          <circle class="ring-track-inner" cx="130" cy="130" r="88.5"/>
+          <circle class="ring-track-inner" cx="130" cy="130" r="119.5" opacity=".5"/>
+          <g transform="rotate(-90 130 130)">
+            <circle class="ring-seg seg-period" id="segPeriod" cx="130" cy="130" r="104" stroke-dasharray="0 653.4" opacity="0"/>
+            <circle class="ring-seg seg-fertile" id="segFertile" cx="130" cy="130" r="104" stroke-dasharray="0 653.4" opacity="0"/>
+            <circle class="ring-seg seg-predicted" id="segPredicted" cx="130" cy="130" r="104" stroke-dasharray="0 653.4" opacity="0"/>
+          </g>
+        </svg>
+
+        <div class="ring-center" id="ringCenter">
+          <span class="ring-day-label">Day</span>
+          <span class="ring-day" id="cycleDay">–</span>
+          <span class="ring-phase" id="phaseLabel">Add your first period</span>
+        </div>
+
+        <button class="ring-plus" id="ringPlus" data-act="open-sheet" aria-label="Log period, flow, symptoms for the selected day">
+          <svg width="14" height="14"><use href="#i-plus"/></svg>
+        </button>
+        <span class="ring-predict is-hidden" id="ringPredict" aria-hidden="true"></span>
+      </div>
+
+      <div class="mood-col">
+        <div class="mood-row">
+          <div class="mood-track" id="moodTrack" role="slider" tabindex="0"
+               aria-label="Mood for the selected day" aria-valuemin="1" aria-valuemax="5" aria-valuenow="4"
+               aria-valuetext="Good" aria-orientation="vertical">
+            <div class="mood-fill" id="moodFill"></div>
+            <div class="mood-thumb" id="moodThumb"></div>
+          </div>
+          <div class="mood-faces" id="moodFaces">
+            <button class="face" data-mood="5" aria-label="Very good"><svg><use href="#f5"/></svg></button>
+            <button class="face" data-mood="4" aria-label="Good"><svg><use href="#f4"/></svg></button>
+            <button class="face" data-mood="3" aria-label="Neutral"><svg><use href="#f3"/></svg></button>
+            <button class="face" data-mood="2" aria-label="Low"><svg><use href="#f2"/></svg></button>
+            <button class="face" data-mood="1" aria-label="Very low"><svg><use href="#f1"/></svg></button>
+          </div>
+        </div>
+        <span class="mood-label" id="moodLabelShort">Mood Log</span>
+      </div>
+    </div>
+
+    <ul class="info-rows" id="infoRows">
+      <li>
+        <span class="ico"><svg><use href="#i-cycle"/></svg></span>
+        <span id="rowPhase">Cycle phase: <b>—</b> <span class="est">est.</span></span>
+      </li>
+      <li>
+        <span class="ico"><svg><use href="#i-droplet"/></svg></span>
+        <span id="rowNext">Next period: <b>—</b></span>
+      </li>
+      <li>
+        <span class="ico"><svg><use href="#i-heart"/></svg></span>
+        <span id="rowFertile">Fertile window: <b>—</b></span>
+      </li>
+    </ul>
+
+    <section class="history" aria-labelledby="histTitle">
+      <div class="section-head">
+        <h2 id="histTitle">Cycle history</h2>
+        <span class="meta" id="histRange">Last 6 cycles</span>
+      </div>
+      <div class="hist-list" id="histList"></div>
+    </section>
+  </section>
+
+  <!-- ---------------- CALENDAR ---------------- -->
+  <section class="page" id="page-calendar" aria-label="Calendar">
+    <header class="home-head">
+      <div>
+        <p class="greet">Your records</p>
+        <h1 class="h1">Calendar</h1>
+      </div>
+      <button class="icon-btn-round" data-act="open-settings" aria-label="Profile and settings">
+        <svg width="22" height="22"><use href="#i-user"/></svg>
+      </button>
+    </header>
+
+    <div class="cal-head">
+      <div class="cal-month" id="calMonth">December <span>2026</span></div>
+      <div class="cal-nav">
+        <button data-act="cal-prev" aria-label="Previous month"><svg width="18" height="18"><use href="#i-chev-l"/></svg></button>
+        <button data-act="cal-today" aria-label="Jump to today" style="width:auto;padding:0 14px;font-size:11.5px;font-weight:500">Today</button>
+        <button data-act="cal-next" aria-label="Next month"><svg width="18" height="18"><use href="#i-chev-r"/></svg></button>
+      </div>
+    </div>
+
+    <div class="cal-weekdays" aria-hidden="true">
+      <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+    </div>
+    <div class="cal-grid" id="calGrid" role="grid" aria-label="Month"></div>
+
+    <div class="cal-legend">
+      <span><i class="l-period"></i> Recorded period</span>
+      <span><i class="l-pred"></i> Predicted</span>
+      <span><i class="l-fertile"></i> Estimated fertile</span>
+    </div>
+
+    <section class="panel">
+      <h3 id="dayTitle">Selected day</h3>
+      <div id="dayDetail" class="sub">Select any date to view or log it.</div>
+      <div class="mini-actions" style="margin-top:14px">
+        <button class="btn-mini accent" data-act="open-sheet">Log this day</button>
+        <button class="btn-mini" data-act="cal-today">Today</button>
+      </div>
+    </section>
+  </section>
+
+  <!-- ---------------- INSIGHTS ---------------- -->
+  <section class="page" id="page-insights" aria-label="Insights">
+    <header class="home-head">
+      <div>
+        <p class="greet">Patterns from your records</p>
+        <h1 class="h1">Insights</h1>
+      </div>
+      <button class="icon-btn-round" data-act="open-settings" aria-label="Profile and settings">
+        <svg width="22" height="22"><use href="#i-user"/></svg>
+      </button>
+    </header>
+
+    <div class="stat-grid" id="statGrid"></div>
+
+    <section class="panel">
+      <h3>Cycle length</h3>
+      <div id="cycleChart"></div>
+      <p class="sub" id="cycleChartNote"></p>
+    </section>
+
+    <section class="panel">
+      <h3>Symptoms — most frequent</h3>
+      <div id="symptomChart"></div>
+      <p class="sub" id="symptomNote"></p>
+    </section>
+
+    <section class="panel">
+      <h3>Mood over the month</h3>
+      <div id="moodChart"></div>
+      <p class="sub" id="moodNote"></p>
+    </section>
+
+    <section class="panel">
+      <h3>Daily wellness</h3>
+      <div id="wellnessChart"></div>
+      <p class="sub" id="wellnessNote"></p>
+    </section>
+
+    <section class="panel">
+      <h3>Your records</h3>
+      <div class="mini-actions">
+        <button class="btn-mini" data-act="export">Export health history</button>
+      </div>
+      <p class="sub">A plain JSON file with every record you have made — yours to keep or delete.</p>
+    </section>
+  </section>
+
+  <!-- ---------------- SETTINGS / PROFILE ---------------- -->
+  <section class="page" id="page-settings" aria-label="Settings">
+    <header class="home-head">
+      <div>
+        <p class="greet">Your space</p>
+        <h1 class="h1">Profile</h1>
+      </div>
+      <button class="icon-btn-round" data-act="back-home" aria-label="Back to today">
+        <svg width="22" height="22"><use href="#i-close"/></svg>
+      </button>
+    </header>
+
+    <div class="profile-head">
+      <div class="avatar-lg" id="avatarLg">R</div>
+      <div class="who">
+        <strong id="profileName">Riley</strong>
+        <small id="profileMode">Local-only · no account</small>
+      </div>
+    </div>
+
+    <div class="settings-block">
+      <div class="set-row">
+        <div class="lbl"><strong>Appearance</strong><small>Soft light, always — this build ships one palette</small></div>
+        <span class="pill-est">Light</span>
+      </div>
+      <button class="set-row" data-act="toggle-fertile">
+        <div class="lbl"><strong>Estimated fertile window</strong><small>Shown on the ring and calendar — an estimate, not contraception</small></div>
+        <span class="switch" id="swFertile" role="switch" aria-checked="true"></span>
+      </button>
+      <button class="set-row" data-act="toggle-notify">
+        <div class="lbl"><strong>Reminders</strong><small>A discreet nudge when a period is expected — shown in-app, never in a push preview</small></div>
+        <span class="switch" id="swNotify" role="switch" aria-checked="false"></span>
+      </button>
+      <button class="set-row" data-act="toggle-motion">
+        <div class="lbl"><strong>Reduce motion</strong><small>Calmer transitions and still mood faces</small></div>
+        <span class="switch" id="swMotion" role="switch" aria-checked="false"></span>
+      </button>
+      <button class="set-row" data-act="toggle-sound">
+        <div class="lbl"><strong>Soft sounds</strong><small>Tiny tones on logging — never autoplaying</small></div>
+        <span class="switch" id="swSound" role="switch" aria-checked="true"></span>
+      </button>
+      <button class="set-row" data-act="toggle-haptics">
+        <div class="lbl"><strong>Haptics</strong><small>A short buzz per tap, where the device allows it</small></div>
+        <span class="switch" id="swHaptics" role="switch" aria-checked="true"></span>
+      </button>
+    </div>
+
+    <div class="settings-block" id="notifyBlock">
+      <div class="set-row">
+        <div class="lbl"><strong>Notifications</strong><small id="notifyStatus">Checking permission…</small></div>
+        <span class="pill-est" id="notifyBadge">off</span>
+      </div>
+      <button class="set-row" data-act="test-notification">
+        <div class="lbl"><strong>Send a test notification</strong><small>See exactly what a preview looks like on your device</small></div>
+        <span class="chev"><svg width="18" height="18"><use href="#i-bell"/></svg></span>
+      </button>
+      <div class="set-row">
+        <div class="lbl"><strong>What triggers one</strong><small id="notifyPlan">Day-before nudge · evening log reminder · late-pattern note. Previews never say what it is.</small></div>
+      </div>
+    </div>
+
+    <div class="settings-block">
+      <div class="set-row">
+        <div class="lbl"><strong>Usual cycle length</strong><small>Used only when you have fewer than two cycles logged</small></div>
+        <input id="setCycleLen" type="number" inputmode="numeric" min="18" max="60"
+               style="width:74px;text-align:center;padding:9px;border:0;border-radius:12px;background:var(--sunken);box-shadow:var(--el-sunken-sm);color:var(--text)">
+      </div>
+      <div class="set-row">
+        <div class="lbl"><strong>Usual period length</strong><small>Days of bleeding per cycle</small></div>
+        <input id="setPeriodLen" type="number" inputmode="numeric" min="1" max="12"
+               style="width:74px;text-align:center;padding:9px;border:0;border-radius:12px;background:var(--sunken);box-shadow:var(--el-sunken-sm);color:var(--text)">
+      </div>
+    </div>
+
+    <div class="settings-block">
+      <button class="set-row" data-act="export">
+        <div class="lbl"><strong>Export my data</strong><small>Download every record as JSON</small></div>
+        <span class="chev"><svg width="18" height="18"><use href="#i-download"/></svg></span>
+      </button>
+      <button class="set-row" data-act="load-demo">
+        <div class="lbl"><strong>Load example data</strong><small>Four sample cycles so you can explore — deletable any time</small></div>
+        <span class="chev"><svg width="18" height="18"><use href="#i-sparkle"/></svg></span>
+      </button>
+      <button class="set-row" data-act="open-care">
+        <div class="lbl"><strong>What helps when it hurts</strong><small>Self-care for heavy days, and the signs that mean see someone</small></div>
+        <span class="chev"><svg width="18" height="18"><use href="#i-heart"/></svg></span>
+      </button>
+      <a class="set-row" href="life.html">
+        <div class="lbl"><strong>Life &amp; routines</strong><small>Tasks, habits and focus timer — the original Flowra</small></div>
+        <span class="chev"><svg width="18" height="18"><use href="#i-chev-r"/></svg></span>
+      </a>
+      <button class="set-row" data-act="delete-data">
+        <div class="lbl"><strong style="color:#D3373F">Delete all records</strong><small>Removes every entry from this device. Cannot be undone.</small></div>
+        <span class="chev"><svg width="18" height="18"><use href="#i-trash"/></svg></span>
+      </button>
+    </div>
+
+    <div class="settings-block">
+      <div class="set-row">
+        <div class="lbl"><strong>Privacy</strong><small>Records stay in this browser's storage. Nothing is sent to a server while cloud sync is off.</small></div>
+      </div>
+      <div class="set-row">
+        <div class="lbl"><strong>Medical note</strong><small>Flowra is a personal tracker, not a diagnostic device. Estimates are not contraception or medical advice.</small></div>
+      </div>
+      <div class="set-row">
+        <div class="lbl"><strong>Language</strong><small>English for now — Hindi and Hinglish copy is written but not wired into the UI yet.</small></div>
+      </div>
+      <div class="set-row">
+        <div class="lbl"><strong>Keyboard</strong><small>Tab to any control · ← → on the mood slider · Esc closes the log sheet</small></div>
+      </div>
+      <a class="set-row" href="docs/REDESIGN.md">
+        <div class="lbl"><strong>Design notes</strong><small>How this rebuild was scoped, what changed, what is still missing</small></div>
+        <span class="chev"><svg width="18" height="18"><use href="#i-chev-r"/></svg></span>
+      </a>
+      <button class="set-row" data-act="install-app" id="installRow" hidden>
+        <div class="lbl"><strong>Install Flowra</strong><small>Add it to your home screen — it then opens offline</small></div>
+        <span class="chev"><svg width="18" height="18"><use href="#i-download"/></svg></span>
+      </button>
+      <div class="set-row">
+        <div class="lbl"><strong>Version</strong><small>Flowra 2.0.0 · cycle engine 1.0 · MIT</small></div>
+        <span class="pill-est">v2.0.0</span>
+      </div>
+    </div>
+    <p class="sr-note">Made for calm tracking. If something feels off with your cycle, talk to a clinician you trust.</p>
+  </section>
+
+  <!-- ---------------- FLOATING NAV ---------------- -->
+  <nav class="tabbar" aria-label="Main navigation">
+    <button class="tab is-active" data-nav="home" aria-current="page" aria-label="Home">
+      <svg width="21" height="21" aria-hidden="true"><use href="#i-home"/></svg>
+      <span class="label">Home</span>
+    </button>
+    <button class="tab" data-nav="calendar" aria-label="Calendar">
+      <svg width="21" height="21" aria-hidden="true"><use href="#i-cal"/></svg>
+      <span class="label">Calendar</span>
+    </button>
+    <button class="tab" data-nav="insights" aria-label="Insights">
+      <svg width="21" height="21" aria-hidden="true"><use href="#i-bulb"/></svg>
+      <span class="label">Insights</span>
+    </button>
+  </nav>
+</main>
+
+<!-- ============================ SHEET ============================ -->
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div class="sheet-grab" id="sheetGrab"><i></i></div>
+  <div class="sheet-head">
+    <div>
+      <h2 class="sheet-date" id="sheetTitle">Today</h2>
+      <p class="sheet-sub" id="sheetSub">Log what you noticed</p>
+    </div>
+    <button class="sheet-close" data-act="close-sheet" aria-label="Close">
+      <svg width="17" height="17"><use href="#i-close"/></svg>
+    </button>
+  </div>
+
+  <div class="sheet-body">
+    <p class="field-label">Period</p>
+    <div class="mini-actions" id="periodActions"></div>
+
+    <p class="field-label">Flow <span class="tag-est">optional</span></p>
+    <div class="chip-row" id="flowRow"></div>
+
+    <p class="field-label">Symptoms <span class="tag-est">optional</span></p>
+    <div class="chip-row" id="symptomRow"></div>
+
+    <p class="field-label">How you felt</p>
+    <div class="mood-sheet">
+      <div class="mood-preview" id="moodPreview" aria-hidden="true"></div>
+      <div class="chip-row" id="moodRow"></div>
+    </div>
+
+    <div class="care-hint" id="careHint" hidden>
+      <div>
+        <strong>A heavy day?</strong>
+        <small id="careHintText">Heat, rest and water help most days. Open the short guide.</small>
+      </div>
+      <button class="btn-mini" data-act="open-care">What helps</button>
+    </div>
+
+    <p class="field-label">Daily wellness <span class="tag-est">optional</span></p>
+    <div class="wellness-row" id="wellnessRow"></div>
+
+    <p class="field-label">Private note <span class="tag-est">optional</span></p>
+    <textarea class="sheet-note" id="sheetNote" maxlength="500" placeholder="Anything you want to remember about this day…"></textarea>
+  </div>
+
+  <div class="sheet-actions">
+    <button class="btn-wide" data-act="save-sheet">Save</button>
+    <button class="btn-quiet" data-act="clear-day">Clear</button>
+  </div>
+</section>
+
+<!-- ---------------- CARE GUIDE ---------------- -->
+<section class="sheet" id="care" role="dialog" aria-modal="true" aria-labelledby="careTitle" hidden>
+  <div class="sheet-grab" id="careGrab"><i></i></div>
+  <div class="sheet-head">
+    <div>
+      <h2 class="sheet-date" id="careTitle">What helps right now</h2>
+      <p class="sheet-sub" id="careSub">Gentle, everyday comfort measures</p>
+    </div>
+    <button class="sheet-close" data-act="close-care" aria-label="Close">
+      <svg width="17" height="17"><use href="#i-close"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body" id="careBody"></div>
+  <div class="sheet-actions">
+    <button class="btn-wide" data-act="close-care">Got it</button>
+  </div>
+</section>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+<script src="js/cycle.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

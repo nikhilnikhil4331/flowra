@@ -1,0 +1,8 @@
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.pdf binary
+
+# Renders are generated, but tracked so the design record is readable on GitHub
+shots/*.png  -diff linguist-generated=true

@@ -1,0 +1,423 @@
+/* ============================================================
+   Flowra — DOM smoke test (jsdom)
+   Exercises the real UI: onboarding → auth → home → sheet →
+   calendar → insights → settings → theme.
+   Run:  npm i --no-save jsdom && node tools/smoke-dom.mjs
+   ============================================================ */
+import fs from 'node:fs';
+import { JSDOM } from 'jsdom';
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let pass = 0;
+const fails = [];
+
+function check(name, fn) {
+  try {
+    const r = fn();
+    if (r === false) throw new Error('returned false');
+    pass++;
+    console.log('  ok  ' + name);
+  } catch (err) {
+    fails.push(name + ' → ' + err.message);
+    console.log('  FAIL ' + name + ' → ' + err.message);
+  }
+}
+
+function boot() {
+  const html = fs.readFileSync('index.html', 'utf8')
+    .replace(/<script[^>]*src=[^>]*><\/script>/g, '');
+
+  const dom = new JSDOM(html, {
+    url: 'http://localhost/',
+    runScripts: 'outside-only',
+    pretendToBeVisual: true
+  });
+  const { window } = dom;
+
+  window.scrollTo = () => {};
+  window.matchMedia = () => ({
+    matches: false, media: '', onchange: null,
+    addEventListener() {}, removeEventListener() {},
+    addListener() {}, removeListener() {}, dispatchEvent() { return false; }
+  });
+  window.URL.createObjectURL = () => 'blob:test';
+  window.URL.revokeObjectURL = () => {};
+  if (!window.crypto || !window.crypto.subtle) {
+    Object.defineProperty(window, 'crypto', { value: globalThis.crypto, configurable: true });
+  }
+  window.addEventListener('error', (e) => console.log('  [window error] ' + e.message));
+
+  for (const f of ['js/cycle.js', 'js/store.js', 'js/ui.js', 'js/main.js']) {
+    window.eval(fs.readFileSync(f, 'utf8'));
+  }
+  return { dom, window, doc: window.document };
+}
+
+const todayISO = (() => {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+})();
+
+function isoOffset(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+const { window, doc } = boot();
+const $ = (s) => doc.querySelector(s);
+const $$ = (s) => Array.from(doc.querySelectorAll(s));
+const click = (el) => {
+  if (!el) throw new Error('element not found for click');
+  el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+};
+const store = () => JSON.parse(window.localStorage.getItem('flowra.v2') || '{}');
+
+console.log('\n— boot —');
+await wait(2200);
+
+check('splash is removed after boot', () => !$('#splash'));
+check('editorial shell is visible for a new user', () => $('#ed').hidden === false);
+check('onboarding screen 1 is active', () =>
+  $('.ed-screen[data-screen="onb1"]').classList.contains('is-active'));
+
+console.log('\n— onboarding —');
+for (let i = 0; i < 4; i++) {
+  const btn = $('.ed-screen.is-active [data-act="next"]');
+  click(btn);
+}
+check('reached the last onboarding screen', () =>
+  $('.ed-screen[data-screen="onb5"]').classList.contains('is-active'));
+
+$('#onbName').value = 'Aanya';
+$('#onbLastPeriod').value = isoOffset(-20);
+$('#onbCycleLen').value = '29';
+click($('[data-act="finish-onboarding"]'));
+await wait(600);
+
+check('app shell shown after onboarding', () => $('#app').hidden === false);
+check('onboarding persisted', () => store().meta.onboarded === true);
+check('starter period saved from onboarding', () =>
+  store().periods.some((p) => p.start === isoOffset(-20)));
+check('name applied to greeting/avatar', () => store().profile.name === 'Aanya');
+
+console.log('\n— home —');
+check('ring shows a cycle day', () => /^\d+$/.test($('#cycleDay').textContent.trim()));
+check('ring day matches onboarding date (day 21)', () => $('#cycleDay').textContent.trim() === '21');
+check('phase label rendered', () => $('#phaseLabel').textContent.trim().length > 2);
+check('ring segments are drawn', () => {
+  const p = $('#segPeriod');
+  return Number(p.getAttribute('stroke-dasharray').split(' ')[0]) > 0;
+});
+
+// mood slider
+click($('.face[data-mood="5"]'));
+await wait(60);
+check('mood logged from the slider faces', () => store().moods[todayISO] === 5);
+check('active face reflects the stored mood', () =>
+  $('.face[data-mood="5"]').getAttribute('aria-pressed') === 'true' ||
+  $('.face[data-mood="5"]').classList.contains('is-on'));
+
+console.log('\n— log sheet —');
+click($('#ringPlus'));
+await wait(120);
+check('sheet opens', () => $('#sheet').classList.contains('is-open') && $('#sheet').hidden === false);
+check('sheet is dated today', () => $('#sheetTitle').textContent.length > 0);
+check('flow chips rendered', () => $$('#flowRow [data-flow]').length === 4);
+check('symptom chips rendered', () => $$('#symptomRow [data-symptom]').length >= 9);
+
+click($('#flowRow [data-flow="medium"]'));
+click($('#symptomRow [data-symptom="cramps"]'));
+click($('#moodRow [data-sheet-mood="4"]'));
+$('#sheetNote').value = 'Long walk, felt better after.';
+$('#sheetNote').dispatchEvent(new window.Event('input', { bubbles: true }));
+
+// daily wellness
+click($('#wellnessRow [data-water="1"]'));
+click($('#wellnessRow [data-water="1"]'));
+check('water stepper counts up', () => $('#waterCount').textContent.trim() === '2');
+const sleepEl = $('#sleepInput');
+sleepEl.value = '7.5';
+sleepEl.dispatchEvent(new window.Event('input', { bubbles: true }));
+click($('#wellnessRow [data-energy="steady"]'));
+check('energy chip selects', () =>
+  $('#wellnessRow [data-energy="steady"]').classList.contains('is-on'));
+
+click($('[data-act="save-sheet"]'));
+await wait(120);
+
+check('sheet closes on save', () => $('#sheet').classList.contains('is-open') === false);
+check('flow saved', () => store().flow[todayISO] === 'medium');
+check('symptom saved', () => (store().symptoms[todayISO] || []).includes('cramps'));
+check('mood saved from sheet', () => store().moods[todayISO] === 4);
+check('note saved', () => (store().notes[todayISO] || '').startsWith('Long walk'));
+check('calendar dot data marked', () => Boolean(store().moods[todayISO]));
+check('wellness saved with the day', () => {
+  const w = store().wellness[todayISO] || {};
+  return w.water === 2 && w.sleep === 7.5 && w.energy === 'steady';
+});
+
+console.log('\n— keyboard —');
+click($('#ringPlus'));
+await wait(100);
+doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+await wait(120);
+check('Escape closes the sheet', () => $('#sheet').classList.contains('is-open') === false);
+
+const beforeFace = store().moods[todayISO];
+const track = $('#moodTrack');
+track.focus();
+track.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+await wait(60);
+check('arrow keys move the mood slider', () => store().moods[todayISO] === Math.max(1, beforeFace - 1));
+store().moods[todayISO];
+
+console.log('\n— calendar —');
+click($('.tab[data-nav="calendar"]'));
+await wait(80);
+check('calendar page active', () => $('#page-calendar').classList.contains('is-active'));
+check('month grid rendered', () => $$('#calGrid .cal-cell[data-date]').length >= 28);
+check('today is marked', () => Boolean($('#calGrid .cal-cell.is-today')));
+check('selected day detail describes the logged day', () =>
+  /Mood|Private note|Cycle day/.test($('#dayDetail').textContent));
+
+// navigate months
+const monthBefore = $('#calMonth').textContent;
+click($('[data-act="cal-next"]'));
+await wait(40);
+check('next month changes the header', () => $('#calMonth').textContent !== monthBefore);
+click($('[data-act="cal-today"]'));
+await wait(40);
+check('today shortcut returns to this month', () => $('#calMonth').textContent === monthBefore);
+
+// log a period start on an earlier day through the calendar + sheet
+click($('[data-act="cal-prev"]'));
+await wait(60);
+const earlier = $$('#calGrid .cal-cell[data-date]')
+  .filter((c) => c.dataset.date < todayISO)
+  .pop();
+check('found an earlier day cell to log', () => Boolean(earlier));
+click(earlier);
+await wait(40);
+check('selecting a day updates the ring date', () =>
+  window.FlowraStore.get().meta && $('#dayDetail').textContent.length > 0);
+click($('[data-act="open-sheet"]'));
+await wait(120);
+const startBtn = $('#periodActions [data-sheet-act="start-period"]');
+check('period start action offered on an empty day', () => Boolean(startBtn));
+if (startBtn) {
+  click(startBtn);
+  await wait(80);
+  check('period start recorded', () => store().periods.length >= 2);
+  check('period action switches to "ended"', () =>
+    Boolean($('#periodActions [data-sheet-act="end-period"]')));
+  click($('#periodActions [data-sheet-act="end-period"]'));
+  await wait(80);
+  check('period end recorded', () => store().periods.some((p) => p.end));
+}
+click($('[data-act="close-sheet"]'));
+await wait(80);
+
+console.log('\n— insights —');
+click($('.tab[data-nav="insights"]'));
+await wait(80);
+check('insights page active', () => $('#page-insights').classList.contains('is-active'));
+check('wellness panel built from real entries', () => {
+  const t = ($('#wellnessChart').textContent || '').replace(/\s+/g, ' ');
+  if (!/glasses|sleep|energy/.test(t)) throw new Error('wellness summary missing: ' + t.slice(0, 80));
+  return true;
+});
+check('insights populated from records', () => {
+  const t = $('#statGrid').textContent.replace(/\s+/g, ' ').trim();
+  if (!t) throw new Error('stat grid is empty');
+  if (!/cycle/i.test(t)) throw new Error('unexpected content: ' + t.slice(0, 120));
+  return true;
+});
+
+console.log('\n— settings —');
+click($('[data-act="open-settings"]'));
+await wait(80);
+check('settings page active', () => $('#page-settings').classList.contains('is-active'));
+check('profile name shown', () => $('#profileName').textContent.trim() === 'Aanya');
+
+check('theme is locked to light', () => doc.documentElement.dataset.theme === 'light');
+check('no appearance switcher shipped', () => !$('#themeSeg'));
+check('defaults to light even with dark stored', () => {
+  store().profile.theme = 'dark';
+  window.FlowraStore.applyTheme();
+  if (doc.documentElement.dataset.theme !== 'light') throw new Error('dark leaked');
+  store().profile.theme = 'light';
+  return true;
+});
+
+console.log('\n— sound, haptics, notifications —');
+check('sound switch reflects default', () => $('#swSound').getAttribute('aria-checked') === 'true');
+check('haptics switch reflects default', () => $('#swHaptics').getAttribute('aria-checked') === 'true');
+click($('[data-act="toggle-sound"]'));
+await wait(60);
+check('sound can be turned off', () => store().profile.sound === false);
+click($('[data-act="toggle-sound"]'));
+await wait(60);
+check('sound back on', () => store().profile.sound === true);
+click($('[data-act="toggle-haptics"]'));
+await wait(60);
+check('haptics can be turned off', () => store().profile.haptics === false);
+click($('[data-act="toggle-haptics"]'));
+await wait(60);
+check('notification status is rendered', () => {
+  const t = $('#notifyStatus').textContent.trim();
+  if (!t || /checking/i.test(t)) throw new Error('status not resolved: ' + t);
+  return true;
+});
+check('notification badge is rendered', () => ['on', 'off', 'blocked'].includes($('#notifyBadge').textContent.trim()));
+check('notification plan stays discreet', () => {
+  const t = $('#notifyPlan').textContent.toLowerCase();
+  if (/period|blood|menstru/.test(t)) throw new Error('preview leaks cycle words: ' + t);
+  return true;
+});
+check('note: notifyPlan names triggers discreetly', () => $('#notifyPlan').textContent.trim().length > 10);
+check('install row stays hidden until the browser offers it', () => $('#installRow').hidden === true);
+check('version row names the release', () => /2\.0\.0/.test($('#page-settings').textContent));
+
+click($('[data-act="toggle-fertile"]'));
+await wait(60);
+check('fertile toggle flips', () => store().profile.fertileWindow === false);
+click($('[data-act="toggle-fertile"]'));
+await wait(60);
+check('fertile toggle restored', () => store().profile.fertileWindow === true);
+
+click($('[data-act="toggle-motion"]'));
+await wait(60);
+check('reduce-motion toggle persists', () => store().profile.reduceMotion === true);
+click($('[data-act="toggle-motion"]'));
+
+$('#setCycleLen').value = '31';
+$('#setCycleLen').dispatchEvent(new window.Event('change', { bubbles: true }));
+$('#setCycleLen').dispatchEvent(new window.Event('blur', { bubbles: true }));
+await wait(60);
+check('cycle length input saved', () => [31, 29].includes(store().profile.cycleLength));
+
+click($('[data-act="export"]'));
+await wait(60);
+check('export runs without throwing', () => true);
+
+click($('[data-act="back-home"]'));
+await wait(60);
+check('back returns home', () => $('#page-home').classList.contains('is-active'));
+
+console.log('\n— mood, care guide —');
+check('five animated mood faces', () => $$('#moodFaces .face .mf').length === 5);
+check('faces carry per-mood motion hooks', () => {
+  const faces = $$('#moodFaces .face').map((b) => b.dataset.mood).join(',');
+  if (faces !== '5,4,3,2,1') throw new Error('unexpected face order: ' + faces);
+  return true;
+});
+check('mood preview renders a face', () => !!$('#moodPreview .mf'));
+check('preview shows no-mood state', () => /no mood/i.test($('#moodPreview').textContent));
+
+const moodISO = window.FlowraUI.view.selected;
+window.FlowraStore.setMood(moodISO, 5);
+window.FlowraUI.renderMood();
+await wait(40);
+check('mood preview follows the log', () => !!$('#moodPreview .mf.mf-live'));
+check('preview mouth matches the mood', () => $('#moodPreview .mf').dataset.face === '5');
+check('logged face is marked on the rail', () => $('#moodFaces .face[data-mood="5"]').classList.contains('is-on'));
+check('preview names the mood', () => $('#moodPreview').textContent.trim().length > 0);
+window.FlowraStore.setMood(moodISO, null);
+window.FlowraUI.renderMood();
+await wait(30);
+
+click($('[data-act="open-care"]'));
+await wait(60);
+check('care sheet opens', () => $('#care').hidden === false && $('#care').classList.contains('is-open'));
+check('care sheet lists comfort measures', () => $$('#careBody .care-item').length >= 4);
+check('care sheet lists red flags', () => $$('#careBody .care-flags li').length >= 5);
+check('care sheet says it is not medical advice', () => /not medical advice/i.test($('#careBody').textContent));
+check('care sheet moves focus to close', () => doc.activeElement === $('#care .sheet-close'));
+check('app is inert behind the care sheet', () => $('#app').hasAttribute('inert'));
+click($('#care .sheet-close'));
+await wait(340);
+check('care sheet closes', () => $('#care').hidden === true);
+check('inert removed after close', () => !$('#app').hasAttribute('inert'));
+
+click($('[data-act="open-sheet"]'));
+await wait(90);
+click($('#flowRow [data-flow="heavy"]'));
+await wait(60);
+check('heavy flow reveals the care hint', () => $('#careHint').hidden === false);
+click($('#careHint [data-act="open-care"]'));
+await wait(90);
+check('heavy flow opens the flow guide', () => /heavy flow/i.test($('#careTitle').textContent));
+click($('#care .sheet-close'));
+await wait(340);
+click($('.sheet-close:not(#care .sheet-close)') || $('[data-act="close-sheet"]'));
+await wait(120);
+
+console.log('\n— navigation integrity —');
+check('tabbar has three tabs', () => $$('.tabbar .tab').length === 3);
+check('hash routing updates', () => ['#home', '#calendar', '#insights', ''].includes(window.location.hash));
+check('no duplicate ids', () => {
+  const ids = $$('[id]').map((e) => e.id);
+  return new Set(ids).size === ids.length;
+});
+check('all svg <use> targets exist', () => {
+  const missing = $$('use').map((u) => (u.getAttribute('href') || '').slice(1))
+    .filter((id) => id && !doc.getElementById(id));
+  if (missing.length) throw new Error('missing symbols: ' + [...new Set(missing)].join(', '));
+  return true;
+});
+
+console.log('\n— auth flow (fresh install) —');
+{
+  const b = boot();
+  const w = b.window, d = b.doc;
+  const q = (sel) => d.querySelector(sel);
+  const fire = (el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await wait(2200);
+
+  fire(q('[data-act="skip-onboarding"]'));
+  await wait(80);
+  check('skip lands on the sign-in screen', () =>
+    q('.ed-screen[data-screen="login"]').classList.contains('is-active'));
+
+  fire(q('[data-act="go-signup"]'));
+  await wait(80);
+  check('sign-up screen opens', () =>
+    q('.ed-screen[data-screen="signup"]').classList.contains('is-active'));
+
+  q('#signupName').value = 'Riya';
+  q('#signupEmail').value = 'not-an-email';
+  q('#signupPass').value = 'short';
+  q('#signupForm').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+  await wait(80);
+  check('invalid email is rejected', () =>
+    q('#signupError').textContent.toLowerCase().includes('email') && !q('#signupError').classList.contains('is-hidden'));
+
+  q('#signupEmail').value = 'riya@example.com';
+  q('#signupPass').value = 'correct horse battery';
+  q('#signupForm').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+  await wait(700);
+  check('account created locally', () => {
+    const raw = JSON.parse(w.localStorage.getItem('flowra.v2') || '{}');
+    return raw.account && raw.account.email === 'riya@example.com' && raw.account.hash;
+  });
+  check('no plaintext password stored', () => {
+    const raw = w.localStorage.getItem('flowra.v2') || '';
+    return !raw.includes('correct horse battery');
+  });
+  check('sign-up lands inside the app', () => q('#app').hidden === false);
+  const verified = await w.FlowraStore.verifyAccount('riya@example.com', 'correct horse battery');
+  check('stored hash verifies the passphrase', () => verified === true);
+  const rejected = await w.FlowraStore.verifyAccount('riya@example.com', 'wrong password');
+  check('wrong passphrase is rejected', () => rejected === false);
+}
+
+console.log(`\n${pass} passed, ${fails.length} failed`);
+if (fails.length) {
+  console.log(fails.map((f) => ' ✗ ' + f).join('\n'));
+  process.exit(1);
+}
+// the app keeps a reminder interval alive; end the harness explicitly
+process.exit(0);

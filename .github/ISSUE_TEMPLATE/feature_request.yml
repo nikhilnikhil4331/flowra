@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest something Flowra should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do that the app makes hard today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you have in mind
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: This keeps data on the device (no sync, no account, no tracker)
+        - label: This does not claim medical accuracy Flowra cannot have

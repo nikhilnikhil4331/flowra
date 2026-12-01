@@ -1,0 +1,147 @@
+/* ============================================================
+   FLOWRA — design tokens
+   Light-only neumorphic surfaces, editorial palette, type
+   ============================================================ */
+
+:root {
+  /* ---- app surfaces (reference 02) ---- */
+  --bg:            #F0F0F2;
+  --bg-deep:       #E9E9EC;
+  --raised:        #F8F8FA;
+  --raised-2:      #F4F4F7;
+  --sunken:        #ECECEF;
+
+  /* ---- accents ---- */
+  --coral:         #FF6B70;
+  --coral-soft:    #FF9A9D;
+  --blossom:       #F59ACB;
+  --hotpink:       #F52C87;
+  --hotpink-soft:  #FB6FAF;
+
+  /* ---- text ---- */
+  --text:          #343638;
+  --text-2:        #4E5861;   /* 6.4:1 on --bg */
+  --text-3:        #626C75;   /* 4.7:1 on --bg — still AA for small labels */
+
+  /* accent ink: readable versions of the accent hues for text */
+  --coral-ink:     #C13F46;   /* 4.5:1 */
+  --coral-deep:    #C93B42;   /* solid fills that carry white text */
+  --hotpink-fill:  #E01A78;   /* 4.6:1 against white */
+  --blossom-ink:   #A93E82;   /* 5.0:1 */
+  --hotpink-ink:   #C42077;   /* 5.1:1 */
+
+  /* ---- shadows ---- */
+  --sh-dark:       #D1D3D9;
+  --sh-light:      #FFFFFF;
+
+  --el-raised:     7px 7px 15px var(--sh-dark), -7px -7px 15px var(--sh-light);
+  --el-raised-sm:  4px 4px 9px var(--sh-dark), -4px -4px 9px var(--sh-light);
+  --el-raised-xs:  2px 2px 5px var(--sh-dark), -2px -2px 5px var(--sh-light);
+  --el-sunken:     inset 5px 5px 10px var(--sh-dark), inset -5px -5px 10px var(--sh-light);
+  --el-sunken-sm:  inset 3px 3px 6px var(--sh-dark), inset -3px -3px 6px var(--sh-light);
+  --el-float:      0 18px 40px -18px rgba(52, 54, 56, .30);
+
+  /* ---- editorial (reference 01) ---- */
+  --sage:          #CDCEB3;
+  --sage-deep:     #B9BB9E;
+  --peach:         #FBE1CF;
+  --cream:         #E5E1D7;
+  --ink:           #3B3B33;
+
+  /* ---- type ---- */
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --serif: "Fraunces", "Playfair Display", Georgia, "Times New Roman", serif;
+
+  /* ---- geometry ---- */
+  --r-xs: 10px;
+  --r-sm: 14px;
+  --r-md: 20px;
+  --r-lg: 28px;
+  --r-pill: 999px;
+
+  --pad: 22px;
+  --app-w: 460px;
+
+  /* ---- motion ---- */
+  --e-out: cubic-bezier(.22, 1, .36, 1);
+  --e-spring: cubic-bezier(.34, 1.46, .64, 1);
+  --t-fast: 140ms;
+  --t-base: 240ms;
+  --t-slow: 320ms;
+
+  color-scheme: light;
+}
+
+/* ------------------------------------------------------------
+   RESET
+   ------------------------------------------------------------ */
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+  min-height: 100dvh;
+  transition: background var(--t-base) var(--e-out), color var(--t-base) var(--e-out);
+}
+
+button, input, textarea, select { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+ul, ol { list-style: none; padding: 0; }
+svg { display: block; }
+img { max-width: 100%; display: block; }
+
+:focus-visible {
+  outline: 2px solid var(--hotpink);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+::selection { background: var(--blossom); color: #fff; }
+
+/* numbers should never jitter */
+.num, .ring-day, .cal-cell, .hist-days, input[type="date"] {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* ------------------------------------------------------------
+   UTILITIES
+   ------------------------------------------------------------ */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.is-hidden { display: none !important; }
+
+.raised   { background: var(--raised); box-shadow: var(--el-raised); }
+.sunken   { background: var(--sunken); box-shadow: var(--el-sunken); }
+
+/* ------------------------------------------------------------
+   REDUCED MOTION
+   ------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+[data-reduce-motion="true"] *,
+[data-reduce-motion="true"] *::before,
+[data-reduce-motion="true"] *::after {
+  animation-duration: .01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important;
+}
