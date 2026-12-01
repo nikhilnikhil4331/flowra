@@ -5,7 +5,7 @@ record kept on your own device — no account, no server, no tracking.
 
 [![CI](https://github.com/nikhilnikhil4331/flowra/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nikhilnikhil4331/flowra/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3B3B33.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.0.0-EA0A6D.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.0.1-EA0A6D.svg)](CHANGELOG.md)
 [![Installable PWA](https://img.shields.io/badge/PWA-installable-F0F0F2.svg)](manifest.webmanifest)
 
 ![Flowra screens](shots/flowra-ui-board.png)
@@ -42,6 +42,10 @@ cd flowra
 python3 -m http.server 5173     # or: npm run serve
 # open http://localhost:5173
 ```
+
+Prefer a download? Every release on the
+[releases page](https://github.com/nikhilnikhil4331/flowra/releases/latest) carries
+`flowra-<version>.zip` — unzip it, serve the folder, install.
 
 Then use the browser's **Install app / Add to Home Screen**. The manifest, maskable
 icons and a service-worker cache are already in place, so it opens offline afterwards.

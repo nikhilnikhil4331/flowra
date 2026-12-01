@@ -279,7 +279,12 @@ check('notification plan stays discreet', () => {
 });
 check('note: notifyPlan names triggers discreetly', () => $('#notifyPlan').textContent.trim().length > 10);
 check('install row stays hidden until the browser offers it', () => $('#installRow').hidden === true);
-check('version row names the release', () => /2\.0\.0/.test($('#page-settings').textContent));
+check('version row names the release', () => {
+  const want = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+  const shown = $('#page-settings').textContent;
+  if (!shown.includes(want)) throw new Error(`settings shows no ${want}`);
+  return true;
+});
 
 click($('[data-act="toggle-fertile"]'));
 await wait(60);
