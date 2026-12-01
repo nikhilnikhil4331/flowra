@@ -1406,6 +1406,15 @@
     if (close) close.focus({ preventScroll: true });
   }
 
+  /* One entry point for a system back press: the topmost layer closes first,
+     then navigation, then the app itself. Returns true when something closed. */
+  function closeTopLayer() {
+    const care = $('#care');
+    if (care && !care.hidden && care.classList.contains('is-open')) { closeCare(); return true; }
+    if (els.sheet && els.sheet.classList.contains('is-open')) { closeSheet(); return true; }
+    return false;
+  }
+
   function closeCare() {
     const el = $('#care');
     if (!el) return;
@@ -1670,7 +1679,7 @@
   global.FlowraUI = {
     init, renderAll, syncView, openSheet, closeSheet, toast,
     view, MOODS, FLOW, SYMPTOMS, renderRing, renderCalendar,
-    openCare, closeCare, sound, haptic, renderFaces, renderMoodPreview, renderMood,
+    openCare, closeCare, closeTopLayer, sound, haptic, renderFaces, renderMoodPreview, renderMood,
     pushNotification, renderNotifyStatus, refreshNativePermission, scheduleNativeDaily
   };
 })(typeof window !== 'undefined' ? window : globalThis);

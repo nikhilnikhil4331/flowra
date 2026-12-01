@@ -397,6 +397,88 @@ check('daily reminder can be scheduled and cancelled', () => {
 delete window.Capacitor;
 check('falls back to the web path when not native', () => window.FlowraUI.pushNotification('t', 'b') === false);
 
+console.log('\n— back button —');
+// Real history traversal, not a synthetic event: the guard is tracked in
+// history.state, so this is what actually has to hold on a device.
+const pressBack = async () => { window.history.back(); await wait(200); };
+check('the app pushes a guard history entry', () => window.FlowraApp.hasGuard === true);
+check('the guard entry keeps the hash', () => window.location.hash === '#home' || window.location.hash === '#calendar' || window.location.hash === '#insights' || window.location.hash === '#settings');
+
+click($('[data-nav="calendar"]'));
+await wait(80);
+check('calendar tab opens', () => $('#page-calendar').classList.contains('is-active'));
+
+await pressBack();
+check('back from a tab lands on home, never on login', () => {
+  if ($('#app').hidden !== false) throw new Error('app was hidden');
+  if ($('#ed').hidden !== true) throw new Error('editorial layer came back');
+  if (!$('#page-home').classList.contains('is-active')) throw new Error('not on home');
+  return true;
+});
+check('the guard is re-armed after a consumed back', () => window.FlowraApp.hasGuard === true);
+
+click($('[data-act="open-sheet"]'));
+await wait(90);
+check('log sheet is open before back', () => $('#sheet').classList.contains('is-open'));
+await pressBack();
+check('back closes the sheet instead of navigating', () => {
+  if ($('#sheet').classList.contains('is-open')) throw new Error('sheet still open');
+  if ($('#app').hidden !== false) throw new Error('app was hidden');
+  return true;
+});
+
+click($('[data-nav="insights"]'));
+await wait(80);
+click($('[data-act="open-care"]'));
+await wait(90);
+await pressBack();
+await wait(200);
+check('back closes the care sheet first', () => {
+  if (!$('#care').hidden && $('#care').classList.contains('is-open')) throw new Error('care still open');
+  if ($('#page-insights').classList.contains('is-active') !== true) throw new Error('care back also navigated');
+  return true;
+});
+click($('[data-nav="home"]'));
+await wait(60);
+
+check('a restored page re-routes to the app, not to login', () => {
+  $('#app').hidden = true;
+  $('#ed').hidden = false;
+  window.dispatchEvent(new window.PageTransitionEvent('pageshow', { persisted: true }));
+  if ($('#app').hidden !== false) throw new Error('app stayed hidden');
+  if ($('#ed').hidden !== true) throw new Error('login stayed visible');
+  return true;
+});
+
+// native: the hardware back button is handled explicitly through Capacitor
+const nativeBack = { exit: 0, cb: null };
+window.Capacitor = {
+  isNativePlatform: () => true,
+  Plugins: {
+    App: {
+      addListener: (event, cb) => { if (event === 'backButton') nativeBack.cb = cb; return { remove() {} }; },
+      exitApp: () => { nativeBack.exit += 1; }
+    }
+  }
+};
+window.FlowraApp.bindNativeBack();
+await wait(30);
+check('native back listener is registered', () => typeof nativeBack.cb === 'function');
+click($('[data-nav="calendar"]'));
+await wait(80);
+nativeBack.cb();
+await wait(80);
+check('native back from a tab goes home', () => $('#page-home').classList.contains('is-active') && nativeBack.exit === 0);
+nativeBack.cb();
+await wait(60);
+check('native back from home exits the app', () => nativeBack.exit === 1);
+click($('[data-act="open-sheet"]'));
+await wait(90);
+nativeBack.cb();
+await wait(120);
+check('native back closes the sheet before exiting', () => !$('#sheet').classList.contains('is-open') && nativeBack.exit === 1);
+delete window.Capacitor;
+
 console.log('\n— navigation integrity —');
 check('tabbar has three tabs', () => $$('.tabbar .tab').length === 3);
 check('hash routing updates', () => ['#home', '#calendar', '#insights', ''].includes(window.location.hash));

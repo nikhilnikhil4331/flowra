@@ -4,6 +4,30 @@ All notable changes to Flowra are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1] — 2026-12-01
+
+Navigation fix. Pressing back after onboarding no longer drops you on the sign-in
+screen — in the browser and in the installed Android app.
+
+### Fixed
+- **Back navigation no longer returns to onboarding/login.** The app keeps one guard
+  history entry parked in front of itself (tracked in `history.state`, so a reload or a
+  logout cannot desynchronise it). A back press now closes the top layer first
+  (log sheet → care sheet), then returns to Home from any tab, and only then leaves the
+  page. Nothing can route a signed-in person back to the editorial screen.
+- **Android hardware back is handled explicitly** through Capacitor's `App` plugin:
+  sheet → Home → exit the app. Before, the WebView walked its own history and could
+  replay the onboarding flow after you had already finished it.
+- **Restored pages re-route.** A bfcache restore (`pageshow`, `persisted`) re-mounts the
+  app for an onboarded account instead of showing a stale login screen over it.
+- **Pressed back mid-transition** between the last onboarding step and Home: the press is
+  swallowed instead of flashing the onboarding screen back on screen.
+- An empty hash now re-arms the guard instead of losing it.
+
+### Notes
+- The DOM smoke test grew to 114 checks; the new ones drive real `history.back()`
+  traversal plus a simulated native bridge (13 back-navigation checks).
+
 ## [2.1.0] — 2026-12-01
 
 Flowra is now an installable Android app as well as a PWA. Same code, same palette,
