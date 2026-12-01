@@ -43,6 +43,21 @@ handlers all resolve. If you add a control, add an assertion for it there.
 6. **No trackers, no network calls.** The app must work fully offline and store nothing
    off-device.
 
+## The Android app
+
+`android/` is a Capacitor shell — it has no UI of its own and must never gain any. If you
+change a screen, you change it in `index.html` / `css/` / `js/`, and the shell picks it up
+on the next build:
+
+```bash
+npm run android:sync     # builds www/ from the web files and copies them in
+npm run android:apk      # JDK 21 + Android SDK 35
+```
+
+Two rules for that folder: `www/` and `android/app/build/` stay untracked, and anything
+you add natively (permissions, icons, splash) must keep working when the web build is the
+only thing running in a browser.
+
 ## Renders
 
 `shots/*.png` are design renders, not screenshots — no browser runs in the design
@@ -61,4 +76,5 @@ If you change a screen, regenerate its render in the same pull request.
 - Conventional-ish subject lines: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`.
 - One topic per pull request; explain *why* in the body, not only what.
 - Update `CHANGELOG.md` under `## [Unreleased]` for anything a user would notice.
-- CI must be green: tests, CSS check and the DOM smoke test all run on every push.
+- CI must be green: tests, CSS check and the DOM smoke test all run on every push; the
+  Android workflow builds the APK on pushes that touch the app.

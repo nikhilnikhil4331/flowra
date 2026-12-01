@@ -1,0 +1,13 @@
+{
+  "appId": "app.flowra.tracker",
+  "appName": "Flowra",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

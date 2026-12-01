@@ -360,6 +360,43 @@ await wait(340);
 click($('.sheet-close:not(#care .sheet-close)') || $('[data-act="close-sheet"]'));
 await wait(120);
 
+console.log('\n— native (Android) bridge —');
+check('web notification path is the default', () => window.FlowraUI.pushNotification('t', 'b') === false);
+const nativeCalls = [];
+window.Capacitor = {
+  isNativePlatform: () => true,
+  Plugins: {
+    LocalNotifications: {
+      checkPermissions: () => Promise.resolve({ display: 'granted' }),
+      requestPermissions: () => Promise.resolve({ display: 'granted' }),
+      schedule: (opts) => { nativeCalls.push(opts); return Promise.resolve(); },
+      cancel: () => Promise.resolve()
+    }
+  }
+};
+window.FlowraUI.refreshNativePermission();
+await wait(50);
+check('native permission is reflected in settings', () => /on|allowed|reminder/i.test($('#notifyStatus').textContent));
+check('native reminder is published to the notification shade', () => {
+  const ok = window.FlowraUI.pushNotification('Flowra', 'Two quiet minutes.');
+  if (!ok) throw new Error('native push refused');
+  const last = nativeCalls[nativeCalls.length - 1];
+  const n = last && last.notifications && last.notifications[0];
+  if (!n) throw new Error('nothing scheduled');
+  if (n.smallIcon !== 'ic_stat_flowra') throw new Error('wrong status-bar icon: ' + n.smallIcon);
+  return true;
+});
+check('daily reminder can be scheduled and cancelled', () => {
+  window.FlowraUI.scheduleNativeDaily(true);
+  const scheduled = nativeCalls[nativeCalls.length - 1];
+  const n = scheduled && scheduled.notifications && scheduled.notifications[0];
+  if (!n || !n.schedule || !n.schedule.on || n.schedule.on.hour !== 20) throw new Error('no 20:00 schedule');
+  window.FlowraUI.scheduleNativeDaily(false);
+  return true;
+});
+delete window.Capacitor;
+check('falls back to the web path when not native', () => window.FlowraUI.pushNotification('t', 'b') === false);
+
 console.log('\n— navigation integrity —');
 check('tabbar has three tabs', () => $$('.tabbar .tab').length === 3);
 check('hash routing updates', () => ['#home', '#calendar', '#insights', ''].includes(window.location.hash));

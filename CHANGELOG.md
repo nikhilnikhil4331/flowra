@@ -4,6 +4,37 @@ All notable changes to Flowra are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] — 2026-12-01
+
+Flowra is now an installable Android app as well as a PWA. Same code, same palette,
+same promise: everything stays on the device.
+
+### Added
+- **Android app (APK).** A Capacitor 7 shell around the exact web build —
+  `app.flowra.tracker`, minSdk 23, compile/target 35. No separate mobile codebase: the
+  web files are copied into `www/` at build time, so a fix ships once.
+- **Brand-native launcher assets.** Legacy, round, and adaptive launcher icons plus all
+  eleven splash screens are redrawn from the Flowra mark by
+  `tools/make-android-assets.py`; nothing is Capacitor’s stock logo.
+- **Real reminders on Android.** `@capacitor/local-notifications` is wired into the
+  existing reminder layer: a daily 20:00 nudge is scheduled in the OS, and due reminders
+  are posted to the notification shade with a monochrome `ic_stat_flowra` icon. The
+  browser build keeps its in-page scheduler.
+- **`Android` workflow** builds a debug APK on every relevant push and uploads it;
+  releases attach `flowra-<version>.apk` next to the web zip.
+- Version numbers now derive from `package.json`: `tools/build-www.mjs` writes
+  `versionCode`/`versionName` into the Gradle project on every build.
+
+### Changed
+- Notification copy no longer says “blocked in the browser” on Android; it points at the
+  system settings instead.
+- The DOM smoke test grew to 101 checks, including a simulated native bridge.
+
+### Notes
+- The APK is **debug-signed**: install it with “install unknown apps” allowed. A Play
+  Store upload needs your own keystore and a `release` build type.
+- No iOS build ships: it needs macOS and Xcode. `npx cap add ios` works on a Mac.
+
 ## [2.0.1] — 2026-12-01
 
 Packaging release. The app itself is unchanged from 2.0.0 — this is the version that

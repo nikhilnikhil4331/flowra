@@ -30,6 +30,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
 
       - name: Resolve the tag
         id: tag
@@ -40,8 +46,30 @@ jobs:
 
       - name: Verify the build
         run: |
+          npm ci
           node --test tests/cycle.test.mjs
           node tools/css-check.mjs
+
+      - name: Check the Android SDK
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          echo "ANDROID_HOME=$SDK"
+          if [ ! -d "$SDK/platforms/android-35" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install \
+              "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          fi
+
+      - name: Build the APK
+        run: npm run android:apk
+
+      - name: Collect the APK
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/flowra-$VERSION.apk"
+          ls -lh "dist/flowra-$VERSION.apk"
 
       - name: Pack the app
         env:
@@ -92,6 +120,16 @@ jobs:
             echo "No build step, no dependencies, no server, no account. Everything you log stays"
             echo "in this browser's storage on your device; *Settings → Export my data* writes it out."
             echo
+            echo
+            echo "### Android"
+            echo
+            echo "**[flowra-$VERSION.apk](https://github.com/$REPO/releases/download/$TAG/flowra-$VERSION.apk)**"
+            echo "— the same app as an installable Android package (debug-signed)."
+            echo
+            echo "1. Download the APK on your phone and open it."
+            echo "2. Allow \"install unknown apps\" for your browser or file manager when asked."
+            echo "3. Install, then open Flowra. Nothing is sent anywhere; the data lives in the app."
+            echo
             echo "Also attached: \`flowra-ui-board.png\` (all eight screens) and \`care.png\` (the care guide)."
             echo
             echo "### What changed"
@@ -119,7 +157,8 @@ jobs:
           VERSION: ${{ steps.tag.outputs.version }}
         run: |
           set -euo pipefail
-          ASSETS=("dist/flowra-$VERSION.zip" "shots/flowra-ui-board.png" "shots/care.png")
+          ASSETS=("dist/flowra-$VERSION.zip" "dist/flowra-$VERSION.apk" \
+                  "shots/flowra-ui-board.png" "shots/care.png")
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG exists — uploading assets."
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
