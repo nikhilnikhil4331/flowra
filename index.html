@@ -452,18 +452,20 @@
       </div>
 
       <div class="mood-col">
-        <div class="mood-track" id="moodTrack" role="slider" tabindex="0"
-             aria-label="Mood for the selected day" aria-valuemin="1" aria-valuemax="5" aria-valuenow="4"
-             aria-valuetext="Good" aria-orientation="vertical">
-          <div class="mood-fill" id="moodFill"></div>
-          <div class="mood-thumb" id="moodThumb"></div>
-        </div>
-        <div class="mood-faces" id="moodFaces">
-          <button class="face" data-mood="5" aria-label="Very good"><svg><use href="#f5"/></svg></button>
-          <button class="face" data-mood="4" aria-label="Good"><svg><use href="#f4"/></svg></button>
-          <button class="face" data-mood="3" aria-label="Neutral"><svg><use href="#f3"/></svg></button>
-          <button class="face" data-mood="2" aria-label="Low"><svg><use href="#f2"/></svg></button>
-          <button class="face" data-mood="1" aria-label="Very low"><svg><use href="#f1"/></svg></button>
+        <div class="mood-row">
+          <div class="mood-track" id="moodTrack" role="slider" tabindex="0"
+               aria-label="Mood for the selected day" aria-valuemin="1" aria-valuemax="5" aria-valuenow="4"
+               aria-valuetext="Good" aria-orientation="vertical">
+            <div class="mood-fill" id="moodFill"></div>
+            <div class="mood-thumb" id="moodThumb"></div>
+          </div>
+          <div class="mood-faces" id="moodFaces">
+            <button class="face" data-mood="5" aria-label="Very good"><svg><use href="#f5"/></svg></button>
+            <button class="face" data-mood="4" aria-label="Good"><svg><use href="#f4"/></svg></button>
+            <button class="face" data-mood="3" aria-label="Neutral"><svg><use href="#f3"/></svg></button>
+            <button class="face" data-mood="2" aria-label="Low"><svg><use href="#f2"/></svg></button>
+            <button class="face" data-mood="1" aria-label="Very low"><svg><use href="#f1"/></svg></button>
+          </div>
         </div>
         <span class="mood-label" id="moodLabelShort">Mood Log</span>
       </div>

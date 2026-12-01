@@ -251,6 +251,7 @@
 /* ---------- mood slider ---------- */
 .mood-col {
   position: relative;
+  --mood-h: clamp(168px, 46vw, 196px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -258,10 +259,16 @@
   padding-left: 6px;
 }
 
+.mood-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
 .mood-track {
   position: relative;
   width: 26px;
-  height: clamp(168px, 46vw, 196px);
+  height: var(--mood-h);
   border-radius: 999px;
   background: var(--sunken);
   box-shadow: var(--el-sunken);
@@ -295,13 +302,10 @@
 .mood-track.is-dragging .mood-thumb { transform: scale(1.06); }
 
 .mood-faces {
-  position: absolute;
-  left: 30px;
-  top: 0;
-  height: clamp(168px, 46vw, 196px);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  height: var(--mood-h);
   pointer-events: none;
 }
 .face {
@@ -1101,8 +1105,7 @@
   :root { --pad: 16px; }
   .h1 { font-size: 26px; }
   .cycle-area { grid-template-columns: minmax(0, 1fr) 66px; gap: 0; }
-  .mood-track, .mood-faces { height: clamp(150px, 44vw, 176px); }
-  .mood-faces { left: 28px; }
+  .mood-col { --mood-h: clamp(150px, 44vw, 176px); }
   .info-rows li { font-size: 12.5px; }
   .hist-info { min-width: 78px; }
   .tab { padding: 0 11px; }

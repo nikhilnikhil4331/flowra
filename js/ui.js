@@ -427,7 +427,10 @@
       const scale = 35;
       const trackPct = (n) => `${Math.min(100, (n / scale) * 100)}%`;
       const periodPct = trackPct(length || st.avgPeriod);
-      const fertileLeft = 62;   // roughly ovulation − 5 in a 28-day reference
+      const cycleLen = gapToPrev || st.avgCycle;
+      const fertileStartDay = Math.max(1, cycleLen - C.LUTEAL - 5);
+      const fertileLeft = ((fertileStartDay - 1) / scale) * 100;
+      const fertileWidth = (7 / scale) * 100;
       const open = view.openHistoryRow === p.start;
 
       return `<div class="hist-row-wrap">
@@ -435,7 +438,7 @@
           <span class="hist-track" aria-hidden="true">
             <span class="hist-bar period" style="left:0;width:${periodPct}"></span>
             ${profile().fertileWindow !== false
-              ? `<span class="hist-bar fertile" style="left:${fertileLeft}%;width:20%"></span>` : ''}
+              ? `<span class="hist-bar fertile" style="left:${fertileLeft.toFixed(1)}%;width:${fertileWidth.toFixed(1)}%"></span>` : ''}
           </span>
           <span class="hist-info">
             <span class="hist-days num">${gapToPrev ? `${gapToPrev} days` : `${length || st.avgPeriod} days`}</span>

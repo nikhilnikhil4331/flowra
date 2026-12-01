@@ -95,6 +95,23 @@ Verified in this repository:
   `<use href>` resolves to a sprite symbol.
 - Contrast ratios computed for every text token against its surfaces.
 
+### Renders in `shots/`
+
+`shots/*.png` are **design renders**, not browser screenshots. Each screen is drawn by
+`tools/mockups/screens.py` from the same tokens, spacing and type scale as
+`css/tokens.css` / `css/ui.css` (Inter + Fraunces, 390 × 844 at 2×). They exist because
+no browser could run in the build sandbox — Chromium ships as an npm binary, but the
+container is missing the NSS/GTK/GBM shared libraries it needs. Open the app itself for
+the real thing; use these for review and for the before/after record.
+
+Regenerate with:
+
+```bash
+python3 -m venv /tmp/.pdfenv && /tmp/.pdfenv/bin/pip install pillow fonttools brotli
+/tmp/.pdfenv/bin/python tools/mockups/screens.py all     # individual screens
+/tmp/.pdfenv/bin/python tools/mockups/board.py           # one overview board
+```
+
 **Not verified:** pixel-level comparison against reference 02. The build environment
 had no browser (no Chromium, Chrome or Firefox, and the browser-download hosts are
 blocked), so no screenshots were rendered and no overlay diff was made. Anyone
