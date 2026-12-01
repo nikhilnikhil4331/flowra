@@ -21,7 +21,7 @@ flowra/
 │   └── style.css            legacy styles for life.html
 ├── js/
 │   ├── cycle.js             cycle engine — no DOM, unit tested
-│   ├── store.js             local-first persistence + theme + local account
+│   ├── store.js             local-first persistence + local account
 │   ├── ui.js                rendering, interaction, sheets, toasts
 │   ├── main.js              boot, onboarding machine, auth, routing
 │   └── app.js               legacy logic for life.html
@@ -56,12 +56,15 @@ to a non-crypto hash.
 ```bash
 node --test tests/cycle.test.mjs     # 19 engine tests, zero dependencies
 npm i --no-save jsdom
-node tools/smoke-dom.mjs             # 67 UI checks in a simulated DOM
+node tools/smoke-dom.mjs             # 94 UI checks in a simulated DOM
+node tools/css-check.mjs             # balanced CSS + no orphan declarations
 ```
 
 The DOM smoke test drives the real UI: onboarding → auth skip → home → mood slider →
 log sheet (flow, symptoms, mood, water, sleep, energy, note) → save → calendar month
-navigation and period start/end → insights → settings and theme switching.
+navigation and period start/end → insights → settings (light lock, sound, haptics,
+notifications) → the animated mood faces → the care guide, opened from both Settings
+and the heavy-day hint in the log sheet.
 
 ## Data
 
@@ -83,6 +86,13 @@ navigation and period start/end → insights → settings and theme switching.
 4. Calendar: recorded days are filled, predicted days are dashed outlines, fertile
    estimates are blossom dots; tap a day to read or log it.
 5. Insights only ever reports what is recorded — averages appear once real gaps exist.
+6. Mood is a five-face rail that animates in place (SVG + CSS, no GIF) and previews your
+   pick in the sheet; *Reduce motion* freezes it.
+7. *What helps when it hurts* (Settings, or the hint that appears on a heavy or crampy
+   day) is a short comfort guide with a red-flag list — clearly labelled as information,
+   not medical advice.
+8. Reminders, soft sounds and haptics are opt-in switches; notifications show the real
+   browser permission state and a test button instead of a promise.
 
 ## Safety
 

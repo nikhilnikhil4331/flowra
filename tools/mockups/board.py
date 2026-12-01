@@ -9,9 +9,9 @@ SHOTS = [
     ("home.png", "Today"),
     ("calendar.png", "Calendar"),
     ("log-sheet.png", "Log sheet"),
+    ("care.png", "Care guide"),
     ("insights.png", "Insights"),
     ("settings.png", "Profile"),
-    ("home-dark.png", "Today · dark"),
 ]
 
 W = 390                      # thumb width (2x)

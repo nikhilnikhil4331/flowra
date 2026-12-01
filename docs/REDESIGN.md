@@ -104,6 +104,10 @@ no browser could run in the build sandbox — Chromium ships as an npm binary, b
 container is missing the NSS/GTK/GBM shared libraries it needs. Open the app itself for
 the real thing; use these for review and for the before/after record.
 
+The set is eight screens, all light: `onboarding-1`, `onboarding-5`, `home`,
+`calendar`, `log-sheet`, `care`, `insights`, `settings`, plus the overview board
+`flowra-ui-board.png`. There is no dark render any more — the app is light-only.
+
 Regenerate with:
 
 ```bash
@@ -138,9 +142,9 @@ test('home at 390x844', async ({ page }) => {
   days are dashed outlines; fertile estimates are dots; the ring labels fertility as
   "est." Nothing is filled in on your behalf.
 - **No ovulation day is ever named.** The engine works with a fertile *window* only.
-- **The editorial layer stays on paper in dark mode.** Onboarding and auth are a
-  designed cream-paper surface, not a theme-switched app screen; the neumorphic app
-  itself has a fully separate graphite palette.
+- **One palette, light only.** The dark theme and the appearance switch were removed:
+  the app hard-sets `data-theme="light"` and `color-scheme: light`. The editorial
+  onboarding surface stays cream because it is paper, not a theme.
 - **Language.** The interface ships in English. Hindi/Hinglish copy exists in the
   earlier report but is not wired into the UI; the Settings row says so instead of
   pretending.

@@ -1,6 +1,6 @@
 /* ============================================================
    FLOWRA — design tokens
-   Light + dark neumorphic surfaces, editorial palette, type
+   Light-only neumorphic surfaces, editorial palette, type
    ============================================================ */
 
 :root {
@@ -70,46 +70,6 @@
   --t-slow: 320ms;
 
   color-scheme: light;
-}
-
-/* ------------------------------------------------------------
-   DARK — engineered separately, not an inversion
-   ------------------------------------------------------------ */
-[data-theme="dark"] {
-  --bg:            #232529;
-  --bg-deep:       #1C1E21;
-  --raised:        #2B2E33;
-  --raised-2:      #282B30;
-  --sunken:        #202226;
-
-  --coral:         #EE7B7F;
-  --coral-soft:    #C9666A;
-  --blossom:       #C486AC;
-  --hotpink:       #E8458C;
-  --hotpink-soft:  #C25585;
-
-  --text:          #ECEDEF;
-  --text-2:        #C2C8CE;
-  --text-3:        #8F979F;
-
-  --coral-ink:     #F0908F;
-  --coral-deep:    #C2454B;
-  --hotpink-fill:  #D2156B;
-  --blossom-ink:   #E3A0C6;
-  --hotpink-ink:   #FA79B4;
-
-  --sh-dark:       #17181B;
-  --sh-light:      #30343A;
-
-  --el-float:      0 18px 40px -18px rgba(0, 0, 0, .75);
-
-  --sage:          #6E7059;
-  --sage-deep:     #5A5C48;
-  --peach:         #C79E86;
-  --cream:         #4A463D;
-  --ink:           #EDE9DF;
-
-  color-scheme: dark;
 }
 
 /* ------------------------------------------------------------

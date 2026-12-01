@@ -393,25 +393,23 @@ def insights(dark=False):
 
 # ---------------------------------------------------------------- log sheet
 def sheet(dark=False):
-    th = Theme(dark)
-    cv = home(dark)  # background screen (dimmed below)
+    th = Theme(False)
+    cv = home(False)  # background screen (dimmed below)
     from PIL import Image
     scrim = Image.new("RGB", cv.img.size, (52, 54, 56))
-    cv.img = Image.blend(cv.img, scrim, .38 if not dark else .55)
+    cv.img = Image.blend(cv.img, scrim, .38)
 
-    sheet_top = 232
-    w = cv.w
-    cv.raised((14, sheet_top, 376, 844), 28, th.bg, elev=6, blur=10, shadow=.35)
-    # handle
-    cv.rr((175, sheet_top + 12, 215, sheet_top + 16), 2, th.sh_dark)
+    top = 118
+    cv.raised((14, top, 376, 844), 28, th.bg, elev=6, blur=10, shadow=.35)
+    cv.rr((175, top + 12, 215, top + 16), 2, th.sh_dark)
 
-    cv.text((36, sheet_top + 52), "Today", 18, th.text, "bold", anchor="ls")
-    cv.text((36, sheet_top + 72), "Period in progress — add an end date", 11.5, th.text3, "reg", anchor="ls")
-    cv.raised((324, sheet_top + 34, 358, sheet_top + 68), 17, th.raised, elev=3, blur=4, shadow=.7, shape="ellipse")
-    icon(cv, "close", 341, sheet_top + 51, 13, th.text2, 1.4)
+    cv.text((36, top + 52), "Today", 18, th.text, "bold", anchor="ls")
+    cv.text((36, top + 72), "Period in progress — add an end date", 11.5, th.text3, "reg", anchor="ls")
+    cv.raised((324, top + 30, 358, top + 64), 17, th.raised, elev=3, blur=4, shadow=.7, shape="ellipse")
+    icon(cv, "close", 341, top + 47, 13, th.text2, 1.4)
 
     # period actions
-    ay = sheet_top + 88
+    ay = top + 88
     cv.rr((36, ay, 196, ay + 34), 17, th.fill)
     cv.text((116, ay + 17), "Period ended today", 12, "#FFFFFF", "med", anchor="mm")
     cv.raised((204, ay, 296, ay + 34), 17, th.raised, elev=2, blur=3, shadow=.7)
@@ -426,27 +424,23 @@ def sheet(dark=False):
             cv.text((36 + tw + 10 + (tw_tag + 14) / 2, y - 4), tag, 8, th.text3, "med",
                     anchor="mm", tracking=.6)
 
-    def chip(x, y, text, on=False, ic=None):
-        wch = cv.tw(text, 12.5, "med") + 28 + (16 if ic else 0)
+    def chip(x, y, text, on=False, h=36, fs=12.5):
+        wch = cv.tw(text, fs, "med") + 28
         if on:
-            cv.sunken((x, y, x + wch, y + 36), 18, th.bg, depth=3, blur=3)
+            cv.sunken((x, y, x + wch, y + h), h / 2, th.bg, depth=3, blur=3)
         else:
-            cv.raised((x, y, x + wch, y + 36), 18, th.raised, elev=2, blur=3, shadow=.7)
-        tx = x + 14
-        if ic:
-            icon(cv, ic, x + 20, y + 18, 13, th.coral if on else th.text2, 1.4)
-            tx += 18
-        cv.text((tx, y + 18), text, 12.5, th.coral_ink if on else th.text2, "med", anchor="lm")
+            cv.raised((x, y, x + wch, y + h), h / 2, th.raised, elev=2, blur=3, shadow=.7)
+        cv.text((x + wch / 2, y + h / 2), text, fs, th.coral_ink if on else th.text2, "med", anchor="mm")
         return wch
 
-    label(sheet_top + 150, "FLOW", "OPTIONAL")
-    fy = sheet_top + 160
+    label(top + 146, "FLOW", "OPTIONAL")
+    fy = top + 156
     x = 36
     for name, on in [("Spotting", False), ("Light", False), ("Medium", True), ("Heavy", False)]:
         x += chip(x, fy, name, on) + 8
 
-    label(sheet_top + 216, "SYMPTOMS", "OPTIONAL")
-    sy = sheet_top + 226
+    label(top + 212, "SYMPTOMS", "OPTIONAL")
+    sy = top + 222
     x, y = 36, sy
     for name, on in [("Cramps", True), ("Bloating", False), ("Headache", False), ("Acne", False),
                      ("Back pain", False), ("Fatigue", True), ("Tender", False)]:
@@ -455,45 +449,140 @@ def sheet(dark=False):
             x, y = 36, y + 44
         chip(x, y, name, on)
         x += wch + 8
+    cursor = y + 44
 
-    label(y + 56, "DAILY WELLNESS", "OPTIONAL")
-    wy2 = y + 68
-    cv.text((36, wy2 + 14), "Water", 12.5, th.text2, "reg", anchor="lm")
-    cv.sunken((250, wy2, 354, wy2 + 32), 16, th.sunken, depth=3, blur=3)
-    cv.text((276, wy2 + 17), "−", 15, th.text2, "med", anchor="mm")
-    cv.text((302, wy2 + 16), "6", 13, th.text, "bold", anchor="mm")
-    cv.text((330, wy2 + 17), "+", 15, th.text2, "med", anchor="mm")
+    # ---- how you felt: the animated face rail
+    my = cursor + 16
+    label(my, "HOW YOU FELT", "OPTIONAL")
+    panel = my + 8
+    cv.sunken((36, panel, 354, panel + 76), 20, th.bg, depth=4, blur=4)
+    face(cv, 66, panel + 34, 17, 4, th.coral_ink)
+    cv.text((94, panel + 40), "Good", 17, th.text, "med", anchor="ls")
 
-    cv.text((36, wy2 + 52), "Sleep", 12.5, th.text2, "reg", anchor="lm")
-    cv.sunken((278, wy2 + 38, 354, wy2 + 70), 16, th.sunken, depth=3, blur=3)
-    cv.text((344, wy2 + 54), "7.5 h", 12.5, th.text, "med", anchor="rm")
+    gap = 6
+    cw2 = (354 - 36 - 16 - gap * 4) / 5
+    cx2 = 44
+    for nm, mv in [("Great", 5), ("Good", 4), ("OK", 3), ("Low", 2), ("Rough", 1)]:
+        on = mv == 4
+        bx = (cx2, panel + 48, cx2 + cw2, panel + 74)
+        if on:
+            cv.sunken(bx, 13, th.bg, depth=2, blur=2)
+        else:
+            cv.raised(bx, 13, th.raised, elev=2, blur=2, shadow=.65)
+        col = th.coral_ink if on else th.text2
+        face(cv, cx2 + 12, panel + 61, 6, mv, col)
+        cv.text((cx2 + 22, panel + 62), nm, 9.5, col, "med", anchor="lm")
+        cx2 += cw2 + gap
 
-    cv.text((36, wy2 + 90), "Energy", 12.5, th.text2, "reg", anchor="lm")
+    # ---- care hint (only shows on heavy flow / cramps)
+    hy = panel + 84
+    cv.raised((36, hy, 354, hy + 56), 18, "#FBE9F0", elev=3, blur=4, shadow=.6)
+    cv.text((50, hy + 22), "A heavy day?", 12.5, th.coral_ink, "bold", anchor="ls")
+    cv.text((50, hy + 38), "Heat, rest and water help most days.", 11, th.text2, "reg", anchor="ls")
+    cv.raised((250, hy + 14, 344, hy + 42), 12, th.raised, elev=2, blur=2, shadow=.65)
+    cv.text((297, hy + 28), "What helps", 11, th.coral_ink, "med", anchor="mm")
+
+    # ---- daily wellness, compact
+    wy = hy + 72
+    label(wy, "DAILY WELLNESS", "OPTIONAL")
+    cv.text((36, wy + 24), "Water", 12.5, th.text2, "reg", anchor="lm")
+    cv.sunken((250, wy + 11, 354, wy + 37), 14, th.sunken, depth=2, blur=2)
+    cv.text((276, wy + 24), "\u2212", 14, th.text2, "med", anchor="mm")
+    cv.text((302, wy + 23), "6", 13, th.text, "bold", anchor="mm")
+    cv.text((330, wy + 24), "+", 14, th.text2, "med", anchor="mm")
+
+    cv.text((36, wy + 56), "Sleep", 12.5, th.text2, "reg", anchor="lm")
+    cv.sunken((278, wy + 43, 354, wy + 69), 14, th.sunken, depth=2, blur=2)
+    cv.text((344, wy + 56), "7.5 h", 12.5, th.text, "med", anchor="rm")
+
+    cv.text((36, wy + 88), "Energy", 12.5, th.text2, "reg", anchor="lm")
     widths_e = [cv.tw(n, 11.5, "med") + 24 for n in ("Low", "Steady", "High")]
     ex = 354 - (sum(widths_e) + 12)
     for name, on in [("Low", False), ("Steady", True), ("High", False)]:
         wch = cv.tw(name, 11.5, "med") + 24
         if on:
-            cv.sunken((ex, wy2 + 76, ex + wch, wy2 + 104), 14, th.bg, depth=2, blur=2)
+            cv.sunken((ex, wy + 75, ex + wch, wy + 103), 14, th.bg, depth=2, blur=2)
         else:
-            cv.raised((ex, wy2 + 76, ex + wch, wy2 + 104), 14, th.raised, elev=2, blur=2, shadow=.7)
-        cv.text((ex + wch / 2, wy2 + 90), name, 11.5, th.coral_ink if on else th.text2, "med", anchor="mm")
+            cv.raised((ex, wy + 75, ex + wch, wy + 103), 14, th.raised, elev=2, blur=2, shadow=.65)
+        cv.text((ex + wch / 2, wy + 89), name, 11.5, th.coral_ink if on else th.text2, "med", anchor="mm")
         ex += wch + 6
 
-    # note + save
-    label(692, "PRIVATE NOTE")
-    cv.sunken((36, 700, 354, 756), 16, th.sunken, depth=3, blur=3)
-    cv.text((50, 722), "Long walk after lunch, cramps eased", 12.5, th.text2, "reg", anchor="ls")
-    cv.rr((36, 772, 268, 818), 16, th.fill)
-    cv.text((152, 795), "Save", 14, "#FFFFFF", "med", anchor="mm")
-    cv.raised((278, 772, 354, 818), 16, th.raised, elev=2, blur=3, shadow=.7)
-    cv.text((316, 795), "Clear", 13, th.text2, "med", anchor="mm")
+    # ---- private note, one line
+    cv.sunken((36, 716, 354, 762), 16, th.sunken, depth=3, blur=3)
+    cv.text((52, 739), "Add a private note\u2026", 12, th.text3, "reg", anchor="ls")
+
+    # ---- actions
+    cv.rr((36, 782, 268, 824), 16, th.fill)
+    cv.text((152, 803), "Save", 14, "#FFFFFF", "med", anchor="mm")
+    cv.raised((278, 782, 354, 824), 16, th.raised, elev=2, blur=3, shadow=.7)
+    cv.text((316, 803), "Clear", 13, th.text2, "med", anchor="mm")
+    return cv
+
+
+# ---------------------------------------------------------------- care guide
+def care(dark=False):
+    """The care sheet: what helps when pain or bleeding is heavy, and when to get seen."""
+    th = Theme(False)
+    cv = home(False)
+    from PIL import Image
+    scrim = Image.new("RGB", cv.img.size, (52, 54, 56))
+    cv.img = Image.blend(cv.img, scrim, .5)
+
+    items = [
+        ("Heat", "A heat pad or warm shower on the lower belly often eases cramps."),
+        ("Slow down", "Rest with knees bent, or lie on your side. Warmth beats pushing through."),
+        ("Move gently", "A short walk or easy stretch can loosen the ache better than staying still."),
+        ("Hydrate", "Water through the day; a warm drink is fine too."),
+    ]
+    flags = [
+        "Soaking through a pad every hour for two hours",
+        "Clots larger than a coin, or bleeding through clothes",
+        "Dizziness, fainting or a racing heart",
+        "Pain your usual measures do not touch",
+        "Bleeding between periods, or after sex",
+    ]
+
+    band, gap = 58, 10
+    flags_h = 52 + len(flags) * 21 + 40
+    H = 92 + len(items) * (band + gap) - gap + 10 + flags_h + 16 + 44 + 24
+    top = 844 - H
+
+    cv.raised((14, top, 376, 844), 28, th.bg, elev=6, blur=10, shadow=.35)
+    cv.rr((175, top + 12, 215, top + 16), 2, th.sh_dark)
+
+    cv.text((36, top + 50), "Heavy cramp day", 22, th.text, "med", anchor="ls")
+    cv.text((36, top + 70), "Comfort measures people commonly use", 11.5, th.text3, "reg", anchor="ls")
+    cv.raised((324, top + 30, 358, top + 64), 17, th.raised, elev=3, blur=4, shadow=.7, shape="ellipse")
+    icon(cv, "close", 341, top + 47, 13, th.text2, 1.4)
+
+    y = top + 92
+    for title, body in items:
+        cv.raised((36, y, 354, y + band), 16, th.raised, elev=2, blur=3, shadow=.6)
+        cv.sunken((48, y + 14, 78, y + 44), 9, th.sunken, depth=2, blur=2)
+        icon(cv, "leaf", 63, y + 29, 14, th.text2, 1.3)
+        cv.text((88, y + 22), title, 12.5, th.text, "bold", anchor="ls")
+        for i, ln in enumerate(wrap(cv, body, 11.5, "reg", 258)[:2]):
+            cv.text((88, y + 38 + i * 15), ln, 11.5, th.text2, "reg", anchor="ls")
+        y += band + gap
+
+    # red flags
+    fy = y
+    cv.raised((36, fy, 354, fy + flags_h), 18, "#FBEAE5", elev=3, blur=4, shadow=.6)
+    cv.text((50, fy + 26), "Get seen, sooner rather than later, if you have", 11.5, "#A8412F", "bold", anchor="ls")
+    for i, f in enumerate(flags):
+        cv.ellipse((52, fy + 46 + i * 21 - 1, 56, fy + 46 + i * 21 + 3), "#A8412F")
+        cv.text((66, fy + 49 + i * 21), f, 11, "#7A4438", "reg", anchor="ls")
+    cv.text((50, fy + flags_h - 18), "Comfort information, not a diagnosis. A clinician can tell you more.",
+            10, "#8A5A4E", "reg", anchor="ls")
+
+    cv.rr((36, fy + flags_h + 16, 354, fy + flags_h + 60), 16, th.fill)
+    cv.text((195, fy + flags_h + 38), "Got it", 14, "#FFFFFF", "med", anchor="mm")
     return cv
 
 
 # ---------------------------------------------------------------- settings
 def settings(dark=False):
-    th = Theme(dark)
+    th = Theme(False)
     cv = Canvas(bg=th.bg, theme=th)
     status_bar(cv, th)
     header(cv, th, "Your space", "Profile", right="close")
@@ -501,67 +590,68 @@ def settings(dark=False):
     def block(y, h):
         cv.raised((22, y, 368, y + h), 22, th.raised, elev=5, blur=6, shadow=.55)
 
-    def row(y, title, sub, sub_max=250):
-        cv.text((40, y), title, 13.5, th.text, "reg", anchor="ls")
-        for j, ln in enumerate(wrap(cv, sub, 11.5, "reg", sub_max)[:2]):
-            cv.text((40, y + 17 + j * 13), ln, 11.5, th.text3, "reg", anchor="ls")
-
     def divider(y):
-        cv.line([(40, y), (350, y)], "#E4E4E8" if not dark else "#33373D", .9)
+        cv.line([(40, y), (350, y)], "#E4E4E8", .9)
+
+    def pill(y, text, x_right=350):
+        tw = cv.tw(text, 9.5, "med", tracking=.8) + 1.3 * len(text)
+        box = (x_right - tw - 16, y - 10, x_right, y + 6)
+        cv.sunken(box, 7, th.sunken, depth=2, blur=2)
+        cv.text(((box[0] + box[2]) / 2, y - 2), text, 9.5, th.text3, "med", anchor="mm", tracking=.8)
+
+    def sw(y, on):
+        cv.sunken((302, y - 14, 350, y + 14), 14, th.fill if on else th.sunken, depth=2, blur=2)
+        if on:
+            cv.ellipse((328, y - 11, 347, y + 8), "#FFFFFF")
+        else:
+            cv.ellipse((305, y - 11, 324, y + 8), th.raised)
+
+    def srow(y, title, sub, maxw=210, right=None):
+        cv.text((40, y + 22), title, 13.5, th.text, "reg", anchor="ls")
+        lines = wrap(cv, sub, 11.5, "reg", maxw)[:2]
+        for j, ln in enumerate(lines):
+            cv.text((40, y + 39 + j * 14), ln, 11.5, th.text3, "reg", anchor="ls")
+        if right:
+            right(y + 24)
 
     # profile card
     cv.raised((22, 128, 368, 198), 22, th.raised, elev=5, blur=6, shadow=.6)
-    cv.ellipse((40, 142, 96, 198 - 2), th.hotpink)
-    cv.text((68, 170), "A", 19, "#FFFFFF", "med", anchor="mm")
+    cv.ellipse((40, 142, 96, 196), th.hotpink)
+    cv.text((68, 169), "A", 19, "#FFFFFF", "med", anchor="mm")
     cv.text((112, 166), "Aanya", 15, th.text, "med", anchor="ls")
     cv.text((112, 184), "Local-only · no account", 11.5, th.text3, "reg", anchor="ls")
 
-    # ---- appearance block
+    # ---- preferences
     b1 = 214
-    block(b1, 198)
-    row(b1 + 32, "Appearance", "Light, dark, or follow the system", 180)
-    sx, sy = 250, b1 + 14
-    cv.sunken((sx, sy, 350, sy + 34), 17, th.sunken, depth=2, blur=2)
-    cv.raised((sx + 3, sy + 3, sx + 37, sy + 31), 15, th.raised, elev=1.5, blur=2, shadow=.8)
-    cv.text((sx + 19, sy + 17), "Light", 10.5, th.text, "mid", anchor="mm")
-    cv.text((sx + 55, sy + 17), "Dark", 10.5, th.text2, "reg", anchor="mm")
-    cv.text((sx + 88, sy + 17), "Auto", 10.5, th.text2, "reg", anchor="mm")
+    block(b1, 372)
+    srow(b1 + 18, "Appearance", "Soft light, always", 170,
+         right=lambda y: pill(y, "LIGHT"))
+    divider(b1 + 66)
+    srow(b1 + 80, "Estimated fertile window", "An estimate, not contraception", 210,
+         right=lambda y: sw(y, True))
+    divider(b1 + 128)
+    srow(b1 + 142, "Reminders", "A discreet nudge when expected", 200,
+         right=lambda y: sw(y, False))
+    divider(b1 + 190)
+    srow(b1 + 204, "Reduce motion", "Calmer transitions and still faces", 210,
+         right=lambda y: sw(y, False))
+    divider(b1 + 252)
+    srow(b1 + 266, "Soft sounds", "Tiny tones on logging only", 210,
+         right=lambda y: sw(y, True))
+    divider(b1 + 314)
+    srow(b1 + 328, "Haptics", "A short buzz per tap", 210,
+         right=lambda y: sw(y, True))
 
-    divider(b1 + 70)
-    row(b1 + 98, "Estimated fertile window", "Shown as an estimate, not contraception", 220)
-    cv.sunken((300, b1 + 84, 348, b1 + 112), 14, th.fill, depth=0, blur=0)
-    cv.ellipse((324, b1 + 87, 346, b1 + 109), "#FFFFFF")
-
-    divider(b1 + 136)
-    row(b1 + 164, "Reminders", "A discreet in-app nudge", 220)
-    cv.sunken((300, b1 + 150, 348, b1 + 178), 14, th.sunken, depth=3, blur=3)
-    cv.ellipse((303, b1 + 153, 325, b1 + 175), th.raised)
-
-    # ---- cycle block
-    b2 = 428
-    block(b2, 120)
-    row(b2 + 34, "Usual cycle length", "Fallback until two cycles exist", 190)
-    cv.sunken((286, b2 + 18, 350, b2 + 52), 12, th.sunken, depth=3, blur=3)
-    cv.text((318, b2 + 35), "29", 13, th.text, "mid", anchor="mm")
-    divider(b2 + 62)
-    row(b2 + 92, "Usual period length", "Days of bleeding per cycle", 190)
-    cv.sunken((286, b2 + 74, 350, b2 + 108), 12, th.sunken, depth=3, blur=3)
-    cv.text((318, b2 + 91), "5", 13, th.text, "mid", anchor="mm")
-
-    # ---- data block
-    b3 = 564
-    block(b3, 162)
-    items = [("Export my data", "Download every record as JSON"),
-             ("Load example data", "Sample cycles to explore"),
-             ("Delete all records", "Removes everything from this device")]
-    for i, (t, sub) in enumerate(items):
-        row(b3 + 32 + i * 52, t, sub, 240)
-        icon(cv, "chev_r", 344, b3 + 26 + i * 52, 14, th.text3, 1.4)
-        if i < 2:
-            divider(b3 + 50 + i * 52)
-
-    cv.text((22, 752), "Flowra is a personal tracker, not a diagnostic device.", 11, th.text3, "reg", anchor="ls")
-    cv.text((22, 770), "Estimates are not contraception or medical advice.", 11, th.text3, "reg", anchor="ls")
+    # ---- notifications detail
+    b2 = 598
+    block(b2, 186)
+    srow(b2 + 18, "Notifications", "Off — reminders are switched off", 190,
+         right=lambda y: pill(y, "OFF"))
+    divider(b2 + 66)
+    srow(b2 + 80, "Send a test notification", "See what a preview looks like", 210,
+         right=lambda y: icon(cv, "bell", 344, y, 17, th.text3, 1.5))
+    divider(b2 + 128)
+    srow(b2 + 142, "What triggers one", "Day-before · evening · late-pattern", 260)
     return cv
 
 
@@ -697,13 +787,13 @@ if __name__ == "__main__":
     which = sys.argv[1:] or ["all"]
     jobs = {
         "home": ("home.png", lambda: home(False)),
-        "dark": ("home-dark.png", lambda: home(True)),
         "calendar": ("calendar.png", lambda: calendar(False)),
         "insights": ("insights.png", lambda: insights(False)),
         "sheet": ("log-sheet.png", lambda: sheet(False)),
         "settings": ("settings.png", lambda: settings(False)),
         "onboarding": ("onboarding-1.png", lambda: onboarding1()),
         "onboarding5": ("onboarding-5.png", lambda: onboarding5()),
+        "care": ("care.png", lambda: care()),
     }
     names = list(jobs) if which == ["all"] else which
     for n in names:

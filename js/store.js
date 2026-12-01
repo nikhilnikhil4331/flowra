@@ -19,8 +19,10 @@
       periodLength: null,
       fertileWindow: true,
       notifications: false,
-      theme: 'system',
-      reduceMotion: false
+      theme: 'light',            // single palette: Flowra ships light-only
+      reduceMotion: false,
+      sound: true,
+      haptics: true
     },
     account: null,                 // { email, hash, createdAt } — on-device only
     periods: [],
@@ -94,28 +96,16 @@
     return state;
   }
 
-  /* ---------------- theme ---------------- */
-  const mq = global.matchMedia ? global.matchMedia('(prefers-color-scheme: dark)') : null;
-
-  function resolvedTheme(pref) {
-    if (pref === 'system' || !pref) return mq && mq.matches ? 'dark' : 'light';
-    return pref;
-  }
-
-  function applyTheme(pref) {
-    const theme = resolvedTheme(pref || state.profile.theme);
-    document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.style.setProperty('color-scheme', theme);
+  /* ---------------- appearance ----------------
+     Flowra ships a single, deliberately warm light palette. Dark mode was
+     removed on purpose, so the app never reacts to prefers-color-scheme. */
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', 'light');
+    document.documentElement.style.setProperty('color-scheme', 'light');
     document.documentElement.setAttribute('data-reduce-motion', String(!!state.profile.reduceMotion));
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#232529' : '#F0F0F2');
-    return theme;
-  }
-
-  if (mq && mq.addEventListener) {
-    mq.addEventListener('change', () => {
-      if ((state.profile.theme || 'system') === 'system') applyTheme('system');
-    });
+    if (meta) meta.setAttribute('content', '#F0F0F2');
+    return 'light';
   }
 
   /* ---------------- records ---------------- */
@@ -297,7 +287,7 @@
   global.FlowraStore = {
     KEY, LEGACY_KEY,
     load, save, get, update, reset,
-    applyTheme, resolvedTheme,
+    applyTheme,
     setMood, setFlow, toggleSymptom, setNote,
     startPeriod, endPeriod, removePeriodFor, periodAt,
     exportData, exportFile, importData,

@@ -86,10 +86,14 @@
       toastWrap: $('#toastWrap')
     };
 
+    renderFaces();
     bindGlobal();
     bindSheet();
     bindMood();
+    bindCare();
     renderAll();
+    renderNotifyStatus();
+    startReminders();
   }
 
   /* =========================================================
@@ -118,7 +122,54 @@
   };
 
   function haptic(ms) {
-    if (navigator.vibrate) { try { navigator.vibrate(ms || 8); } catch (e) { /* ignore */ } }
+    if (profile().haptics === false) return;
+    if (navigator.vibrate) {
+      try { navigator.vibrate(ms || 8); } catch (e) { /* ignore */ }
+    }
+}
+
+  /* --- soft sound: tiny WebAudio blips, created on the first gesture -------- */
+  const SOUND = {
+    ctx: null,
+    ready() {
+      if (profile().sound === false) return null;
+      if (!this.ctx) {
+        const Ctx = global.AudioContext || global.webkitAudioContext;
+        if (!Ctx) return null;
+        try { this.ctx = new Ctx(); } catch (e) { return null; }
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return this.ctx;
+    },
+    tone(freq, dur, type, gain, slide) {
+      const ctx = this.ready();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const amp = ctx.createGain();
+      const now = ctx.currentTime;
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(60, slide), now + dur);
+      amp.gain.setValueAtTime(0.0001, now);
+      amp.gain.exponentialRampToValueAtTime(gain || 0.045, now + 0.012);
+      amp.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(amp).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+  };
+
+  function sound(kind) {
+    if (profile().sound === false) return;
+    switch (kind) {
+      case 'tick':   SOUND.tone(760, 0.05, 'sine', 0.022); break;
+      case 'pop':    SOUND.tone(420, 0.12, 'triangle', 0.05, 720); break;
+      case 'page':   SOUND.tone(300, 0.14, 'sine', 0.03, 460); break;
+      case 'mood':   SOUND.tone(560, 0.10, 'sine', 0.035, 660); break;
+      case 'period': SOUND.tone(392, 0.20, 'sine', 0.05, 588); break;
+      case 'undo':   SOUND.tone(320, 0.12, 'sine', 0.03); break;
+      default: break;
+    }
   }
 
   /* =========================================================
@@ -280,6 +331,49 @@
     return store().moods[iso] || null;
   }
 
+  /* Animated faces: one SVG, five expressions. The mouth path is swapped,
+     the eyes blink, and the whole head moves according to the mood. */
+  const FACE_MOUTHS = {
+    5: 'M-9.5 -1.5 Q0 10 9.5 -1.5',
+    4: 'M-7.5 0.5 Q0 6.5 7.5 0.5',
+    3: 'M-6.5 3 H6.5',
+    2: 'M-7.5 6 Q0 1.5 7.5 6',
+    1: 'M-9 8.5 Q0 0.5 9 8.5'
+  };
+
+  function faceSVG(mood, size, extra) {
+    const m = Number(mood) || 3;
+    return `<svg class="mf ${extra || ''}" data-face="${m}" viewBox="0 0 48 48"
+      width="${size}" height="${size}" aria-hidden="true" focusable="false">
+      <circle class="mf-ring" cx="24" cy="24" r="20"/>
+      <g class="mf-head">
+        <g class="mf-eyes">
+          <ellipse class="mf-eye" cx="17.6" cy="20" rx="2" ry="2.6"/>
+          <ellipse class="mf-eye" cx="30.4" cy="20" rx="2" ry="2.6"/>
+        </g>
+        <g transform="translate(24 31)">
+          <path class="mf-mouth" d="${FACE_MOUTHS[m]}"/>
+        </g>
+        ${m === 1 ? '<path class="mf-tear" d="M30.8 24c1.9 2.7 1.8 4.6 0 4.6s-1.9-1.9 0-4.6z"/>' : ''}
+      </g>
+    </svg>`;
+  }
+
+  function renderFaces() {
+    if (!els.moodFaces) return;
+    els.moodFaces.innerHTML = [5, 4, 3, 2, 1].map((v) =>
+      `<button class="face" data-mood="${v}" aria-label="${MOODS[v].label}">${faceSVG(v, 22)}</button>`
+    ).join('');
+  }
+
+  function renderMoodPreview(value) {
+    const box = $('#moodPreview');
+    if (!box) return;
+    const v = value || 3;
+    box.innerHTML = faceSVG(v, 52, value ? 'mf-live' : 'mf-ghost') +
+      `<span class="mood-preview-label">${value ? MOODS[v].label : 'No mood yet'}</span>`;
+  }
+
   function renderMood() {
     const iso = view.selected;
     const v = moodValue(iso);
@@ -294,6 +388,7 @@
     $$('.face', els.moodFaces).forEach((b) => {
       b.classList.toggle('is-on', Number(b.dataset.mood) === v);
     });
+    renderMoodPreview(v);
   }
 
   function setMoodFromPointer(clientY) {
@@ -303,6 +398,7 @@
     if (moodValue(view.selected) !== value) {
       S.setMood(view.selected, value);
       haptic(6);
+      sound('mood');
       renderMood();
       renderCalendar();
       renderWeekStrip();
@@ -339,6 +435,7 @@
       S.setMood(view.selected, next);
       renderMood();
       haptic(5);
+      sound('mood');
     });
 
     els.moodFaces.addEventListener('click', (e) => {
@@ -349,6 +446,7 @@
       renderMood();
       renderWeekStrip();
       haptic(6);
+      sound('mood');
     });
   }
 
@@ -664,11 +762,11 @@
       ? `Local account · ${store().account.email}`
       : 'Local-only · no account';
 
-    $$('#themeSeg button').forEach((b) => {
-      const on = b.dataset.themeOpt === (p.theme || 'system');
-      b.classList.toggle('is-on', on);
-      b.setAttribute('aria-checked', String(on));
-    });
+    const swSound = $('#swSound');
+    if (swSound) swSound.setAttribute('aria-checked', String(p.sound !== false));
+    const swHaptics = $('#swHaptics');
+    if (swHaptics) swHaptics.setAttribute('aria-checked', String(p.haptics !== false));
+    renderNotifyStatus();
     $('#swFertile').setAttribute('aria-checked', String(p.fertileWindow !== false));
     $('#swNotify').setAttribute('aria-checked', String(!!p.notifications));
     $('#swMotion').setAttribute('aria-checked', String(!!p.reduceMotion));
@@ -720,6 +818,7 @@
     renderSheetPeriod(rec);
     renderSheetChips();
     renderSheetWellness();
+    updateCareHint();
     $('#sheetNote').value = view.sheetDraft.note;
 
     els.sheet.hidden = false;
@@ -787,7 +886,7 @@
 
     $('#moodRow').innerHTML = [5, 4, 3, 2, 1].map((v) => `
       <button class="chip ${d.mood === v ? 'is-on' : ''}" data-sheet-mood="${v}">
-        <svg width="15" height="15"><use href="#f${v}"/></svg>${MOODS[v].label}
+        ${faceSVG(v, 17)}${MOODS[v].label}
       </button>`).join('');
   }
 
@@ -830,6 +929,17 @@
       </div>`;
   }
 
+  function bindCare() {
+    const el = $('#care');
+    if (!el) return;
+    el.addEventListener('click', (e) => {
+      if (e.target === el || e.target.closest('.sheet-grab')) closeCare();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && el.classList.contains('is-open')) { e.stopPropagation(); closeCare(); }
+    }, true);
+  }
+
   function saveSheet() {
     const date = view.sheetDate;
     const d = view.sheetDraft;
@@ -848,6 +958,7 @@
     closeSheet();
     renderAll();
     haptic(12);
+    sound('pop');
     toast('Saved to your day');
   }
 
@@ -890,6 +1001,7 @@
       if (!b) return;
       const key = b.dataset.flow;
       view.sheetDraft.flow = view.sheetDraft.flow === key ? null : key;
+      updateCareHint();
       renderSheetChips();
       haptic(5);
     });
@@ -902,7 +1014,9 @@
       const i = list.indexOf(key);
       if (i >= 0) list.splice(i, 1); else list.push(key);
       renderSheetChips();
+      updateCareHint();
       haptic(5);
+      sound('tick');
     });
 
     $('#moodRow').addEventListener('click', (e) => {
@@ -911,6 +1025,9 @@
       const v = Number(b.dataset.sheetMood);
       view.sheetDraft.mood = view.sheetDraft.mood === v ? null : v;
       renderSheetChips();
+      renderMoodPreview(view.sheetDraft.mood);
+      haptic(5);
+      sound('mood');
     });
 
     $('#sheetNote').addEventListener('input', (e) => { view.sheetDraft.note = e.target.value; });
@@ -950,6 +1067,8 @@
         S.startPeriod(date);
         renderAll();
         renderSheetPeriod(S.periodAt(date, st.avgPeriod));
+        haptic([12, 40, 18]);
+        sound('period');
         toast('Period start recorded', {
           action: 'Undo',
           onAction: () => { S.update((s) => { s.periods = s.periods.filter((p) => p.start !== date); }); renderAll(); closeSheet(); }
@@ -958,12 +1077,16 @@
         S.endPeriod(date);
         renderAll();
         renderSheetPeriod(S.periodAt(date, st.avgPeriod));
+        haptic(12);
+        sound('pop');
         toast('Period end recorded');
       } else if (act === 'remove-period') {
         const snapshot = JSON.parse(JSON.stringify(S.get().periods));
         S.removePeriodFor(date);
         renderAll();
         renderSheetPeriod(S.periodAt(date, st.avgPeriod));
+        haptic(8);
+        sound('undo');
         toast('Period removed', {
           action: 'Undo',
           onAction: () => { S.update((s) => { s.periods = snapshot; }); renderAll(); closeSheet(); }
@@ -1027,8 +1150,13 @@
         if (act === 'toggle-notify') {
           const next = !profile().notifications;
           S.update((s) => { s.profile.notifications = next; });
-          if (next && 'Notification' in window && Notification.permission === 'default') {
-            Notification.requestPermission().catch(() => {});
+          if (next && notifySupported() && notifyPermission() === 'default') {
+            global.Notification.requestPermission().then((perm) => {
+              renderNotifyStatus();
+              if (perm === 'granted') {
+                pushNotification('Flowra', 'Reminders are on. This is exactly what a preview looks like.');
+              }
+            }).catch(() => {});
           }
           renderSettings();
           toast(next ? 'Reminders on — previews stay discreet' : 'Reminders off');
@@ -1036,8 +1164,25 @@
         }
         if (act === 'toggle-motion') {
           S.update((s) => { s.profile.reduceMotion = !s.profile.reduceMotion; });
-          S.applyTheme(); renderSettings(); return;
+          renderSettings(); return;
         }
+        if (act === 'toggle-sound') {
+          S.update((s) => { s.profile.sound = s.profile.sound === false; });
+          if (profile().sound !== false) sound('tick');
+          renderSettings();
+          toast(profile().sound === false ? 'Sound off' : 'Sound on — soft cues only');
+          return;
+        }
+        if (act === 'toggle-haptics') {
+          S.update((s) => { s.profile.haptics = s.profile.haptics === false; });
+          if (profile().haptics !== false) haptic(14);
+          renderSettings();
+          toast(profile().haptics === false ? 'Haptics off' : 'Haptics on');
+          return;
+        }
+        if (act === 'test-notification') { sendTestNotification(); renderNotifyStatus(); return; }
+        if (act === 'open-care') { openCare(e.target.closest('[data-care-kind]')?.dataset.careKind); return; }
+        if (act === 'close-care') { closeCare(); return; }
         if (act === 'delete-data') { confirmDelete(); return; }
         if (act === 'load-demo') {
           S.seedExample(23);
@@ -1082,14 +1227,6 @@
     };
     cycleLen.addEventListener('change', commit);
     periodLen.addEventListener('change', commit);
-
-    $('#themeSeg').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-theme-opt]');
-      if (!b) return;
-      S.update((s) => { s.profile.theme = b.dataset.themeOpt; });
-      S.applyTheme(b.dataset.themeOpt);
-      renderSettings();
-    });
 
     // swipe between calendar months
     let touchX = null, touchY = null;
@@ -1137,10 +1274,266 @@
   }
 
   /* =========================================================
+     CARE GUIDE — comfort measures & red flags (not medical advice)
+     ========================================================= */
+  const CARE = {
+    pain: {
+      title: 'Heavy cramp day',
+      sub: 'Comfort measures people commonly use',
+      items: [
+        ['Heat', 'A heat pad or warm shower on the lower belly for 15–20 minutes often eases cramps.'],
+        ['Slow down', 'Rest with knees bent, or lie on your side. Pressure and warmth beat pushing through.'],
+        ['Move gently', 'A short walk or easy stretching can loosen the ache better than staying still all day.'],
+        ['Hydrate', 'Water through the day; a warm drink is fine too.'],
+        ['Note it', 'Log pain with your flow — patterns over 2–3 cycles are what a clinician can use.']
+      ]
+    },
+    flow: {
+      title: 'Heavy flow day',
+      sub: 'Practical steps, and what to watch',
+      items: [
+        ['Change regularly', 'Change pads or tampons every 3–4 hours, sooner if soaked.'],
+        ['Iron-friendly food', 'Dark leafy greens, lentils, beans, dates and eggs help replace what you lose.'],
+        ['Rest and fluids', 'Lightheaded? Sit or lie down and drink water before carrying on.'],
+        ['Track it', 'Note how often you change protection — that number is the useful one for a clinician.']
+      ]
+    },
+    general: {
+      title: 'What helps right now',
+      sub: 'Gentle, everyday comfort measures',
+      items: [
+        ['Warmth', 'A heat pad, warm drink or shower is the simplest thing that helps most people.'],
+        ['Breath', 'Four slow breaths in, six out. It lowers the tension that makes cramps feel worse.'],
+        ['Food', 'Something with iron and protein beats skipping meals on heavy days.'],
+        ['Sleep', 'Poor sleep makes pain louder. Protect the hours you can.'],
+        ['Log it', 'Two minutes of logging turns "it hurt" into a pattern you can show someone.']
+      ]
+    },
+    flags: [
+      'Soaking through a pad or tampon every hour for two hours in a row',
+      'Clots larger than a 50p / ₹10 coin, or bleeding that soaks clothes',
+      'Dizziness, fainting, breathlessness or a racing heart',
+      'Pain that your usual measures do not touch, or that suddenly gets much worse',
+      'Fever, or pain with unusual discharge or a bad smell',
+      'Bleeding between periods, after sex, or any bleeding during pregnancy',
+      'Pain that stops you living your normal week, cycle after cycle'
+    ]
+  };
+
+  function careKind() {
+    const date = view.sheetDate || view.selected;
+    const flow = store().flow[date];
+    const syms = store().symptoms[date] || [];
+    const draft = view.sheetDraft || {};
+    const flowNow = draft.flow || flow;
+    const symsNow = (draft.symptoms && draft.symptoms.length) ? draft.symptoms : syms;
+    if (flowNow === 'heavy') return 'flow';
+    if (symsNow.includes('cramps') || symsNow.includes('backpain')) return 'pain';
+    return 'general';
+  }
+
+  function renderCare(kind) {
+    const c = CARE[kind] || CARE.general;
+    $('#careTitle').textContent = c.title;
+    $('#careSub').textContent = c.sub;
+    $('#careBody').innerHTML = `
+      <div class="care-list">
+        ${c.items.map((it, i) => `
+          <div class="care-item" style="animation-delay:${i * 45}ms">
+            <span class="care-ico"><svg width="15" height="15"><use href="#i-leaf"/></svg></span>
+            <div><strong>${escapeHtml(it[0])}</strong><p>${escapeHtml(it[1])}</p></div>
+          </div>`).join('')}
+      </div>
+
+      <div class="care-flags">
+        <strong>Get seen, sooner rather than later, if you have</strong>
+        <ul>${CARE.flags.map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
+      </div>
+
+      <p class="care-note">This is general comfort information, not medical advice or a diagnosis.
+      Flowra cannot tell you what is causing a symptom — a clinician can.</p>`;
+  }
+
+  function openCare(kind) {
+    const el = $('#care');
+    if (!el) return;
+    renderCare(kind || careKind());
+    view.lastFocus = document.activeElement;
+    el.hidden = false;
+    const appEl = document.getElementById('app');
+    if (appEl) appEl.setAttribute('inert', '');
+    requestAnimationFrame(() => el.classList.add('is-open'));
+    document.body.style.overflow = 'hidden';
+    haptic(6);
+    sound('page');
+    const close = el.querySelector('.sheet-close');
+    if (close) close.focus({ preventScroll: true });
+  }
+
+  function closeCare() {
+    const el = $('#care');
+    if (!el) return;
+    el.classList.remove('is-open');
+    const appEl = document.getElementById('app');
+    if (appEl) appEl.removeAttribute('inert');
+    document.body.style.overflow = '';
+    if (view.lastFocus && document.contains(view.lastFocus)) {
+      try { view.lastFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    }
+    view.lastFocus = null;
+    setTimeout(() => { el.hidden = true; }, 300);
+  }
+
+  function updateCareHint() {
+    const box = $('#careHint');
+    if (!box) return;
+    const kind = careKind();
+    box.hidden = !(kind === 'flow' || kind === 'pain');
+    if (!box.hidden) {
+      $('#careHintText').textContent = kind === 'flow'
+        ? 'Heavy flow? There are practical steps and warning signs worth knowing.'
+        : 'Cramps today — a few comfort measures and the signs that mean get help.';
+    }
+  }
+
+  /* =========================================================
+     NOTIFICATIONS
+     ========================================================= */
+  function notifySupported() {
+    return typeof global.Notification !== 'undefined';
+  }
+
+  function notifyPermission() {
+    if (!notifySupported()) return 'unsupported';
+    return global.Notification.permission;
+  }
+
+  function renderNotifyStatus() {
+    const status = $('#notifyStatus');
+    const badge = $('#notifyBadge');
+    if (!status || !badge) return;
+    const perm = notifyPermission();
+    const on = profile().notifications === true;
+    const map = {
+      granted: on ? 'On — reminders can appear even when this tab is in the background' : 'Allowed by the browser, but reminders are switched off',
+      denied: 'Blocked in the browser — enable notifications for this site to use them',
+      default: on ? 'Waiting for your browser permission' : 'Off — switch reminders on to allow them',
+      unsupported: 'This browser has no notification support'
+    };
+    status.textContent = map[perm] || map.default;
+    badge.textContent = on && perm === 'granted' ? 'on' : (perm === 'denied' ? 'blocked' : 'off');
+  }
+
+  function pushNotification(title, body) {
+    if (!notifySupported() || notifyPermission() !== 'granted') return false;
+    try {
+      const n = new global.Notification(title, {
+        body,
+        icon: 'icons/icon-192.png',
+        badge: 'icons/icon-192.png',
+        tag: 'flowra-reminder',
+        renotify: false
+      });
+      n.onclick = () => { try { global.focus(); } catch (e) { /* ignore */ } n.close(); };
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* --- scheduled reminders: while Flowra is open, checked every few minutes - */
+  const REMINDER_KEY = 'flowra.reminders.v1';
+
+  function reminderLog() {
+    try { return JSON.parse(global.localStorage.getItem(REMINDER_KEY) || '{}') || {}; }
+    catch (e) { return {}; }
+  }
+
+  function reminderDone(day, kind) {
+    const log = reminderLog();
+    return Array.isArray(log[day]) && log[day].includes(kind);
+  }
+
+  function markReminder(day, kind) {
+    try {
+      const log = reminderLog();
+      const list = Array.isArray(log[day]) ? log[day] : (log[day] = []);
+      list.push(kind);
+      // keep only the last 30 days of bookkeeping
+      const keys = Object.keys(log).sort();
+      while (keys.length > 30) delete log[keys.shift()];
+      global.localStorage.setItem(REMINDER_KEY, JSON.stringify(log));
+    } catch (e) { /* private mode — duplicates are acceptable */ }
+  }
+
+  /* Every reminder body stays boring on purpose: a lock screen should not
+     advertise a cycle. */
+  function dueReminder() {
+    if (profile().notifications !== true) return null;
+    const now = new Date();
+    const today = C.ymd(now);
+    const info = infoFor(today);
+    const hour = now.getHours();
+
+    const logged = store().flow[today] || (store().symptoms[today] || []).length ||
+      store().moods[today] || (store().wellness[today] && Object.keys(store().wellness[today]).length);
+
+    if (info.hasData && info.daysToNextPeriod === 1 && !reminderDone(today, 'soon')) {
+      return { kind: 'soon', title: 'Flowra', body: 'Tomorrow is the day you usually note. Log it when it starts.' };
+    }
+    if (info.hasData && info.isLate && !reminderDone(today, 'late')) {
+      return { kind: 'late', title: 'Flowra', body: 'Your usual pattern is running late. Nothing to do — just note it when it arrives.' };
+    }
+    if (!logged && hour >= 20 && !reminderDone(today, 'daily')) {
+      return { kind: 'daily', title: 'Flowra', body: 'Two quiet minutes to note how today felt.' };
+    }
+    return null;
+  }
+
+  function checkReminders() {
+    if (profile().notifications !== true) return;
+    const due = dueReminder();
+    if (!due) return;
+    const today = C.ymd(new Date());
+    const perm = notifyPermission();
+    if (perm === 'granted') {
+      if (pushNotification(due.title, due.body)) markReminder(today, due.kind);
+      return;
+    }
+    // no permission yet — keep it in-app so nothing is lost
+    if (!reminderDone(today, due.kind)) {
+      markReminder(today, due.kind);
+      toast(due.body);
+    }
+  }
+
+  function startReminders() {
+    checkReminders();
+    global.setInterval(checkReminders, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkReminders();
+    });
+  }
+
+  function sendTestNotification() {
+    if (!notifySupported()) { toast('This browser has no notification support'); return; }
+    if (notifyPermission() === 'default') {
+      global.Notification.requestPermission().then((p) => {
+        renderNotifyStatus();
+        if (p === 'granted') pushNotification('Flowra', 'This is what a reminder looks like — no cycle words in the preview.');
+      }).catch(() => {});
+      return;
+    }
+    if (notifyPermission() === 'denied') { toast('Notifications are blocked in your browser settings'); return; }
+    const ok = pushNotification('Flowra', 'This is what a reminder looks like — no cycle words in the preview.');
+    toast(ok ? 'Test notification sent' : 'Could not send on this device');
+  }
+
+  /* =========================================================
      EXPORTS
      ========================================================= */
   global.FlowraUI = {
     init, renderAll, syncView, openSheet, closeSheet, toast,
-    view, MOODS, FLOW, SYMPTOMS, renderRing, renderCalendar
+    view, MOODS, FLOW, SYMPTOMS, renderRing, renderCalendar,
+    openCare, closeCare, sound, haptic, renderFaces, renderMoodPreview, renderMood,
+    pushNotification, renderNotifyStatus
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,7 +1,7 @@
 # Component library
 
 Everything below already exists in `css/tokens.css`, `css/ui.css` and `css/editorial.css`.
-Copy the markup, not the styles — the tokens do the theming, including dark mode.
+Copy the markup, not the styles — the tokens do the theming. Flowra ships one light palette.
 
 ## Foundations
 
@@ -43,14 +43,15 @@ a raised control swaps its shadow for the sunken one.
 <button class="chip chip-xs" data-energy="steady">Steady</button>
 ```
 
-## Switch, segmented control, stepper
+## Switch, static pill, stepper
 
 ```html
 <span class="switch" role="switch" aria-checked="true"></span>
 
-<div class="seg" role="radiogroup" aria-label="Appearance">
-  <button data-theme-opt="light" role="radio" aria-checked="true">Light</button>
-  <button data-theme-opt="dark"  role="radio" aria-checked="false">Dark</button>
+<!-- Appearance is not a control any more: the build is light-only -->
+<div class="set-row">
+  <div class="lbl"><strong>Appearance</strong><small>Soft light, always</small></div>
+  <span class="pill-est">Light</span>
 </div>
 
 <div class="stepper" role="group" aria-label="Glasses of water">
@@ -146,3 +147,37 @@ Sections are `.field-label` + `.chip-row`, with `.mini-actions` for period start
 - Do not use `--hotpink` for body text; use `--hotpink-ink`.
 - Do not animate anything longer than 350 ms or in an infinite loop.
 - Do not use `box-shadow` inset *and* raise on the same control; pick a state.
+
+## Animated mood face
+
+Five expressions, one inline SVG, no GIF and no image request. `data-face` picks the
+idle motion (bounce, sway, droop) and `.mf-live` marks a logged day.
+
+```html
+<button class="face" data-mood="5" aria-label="Very good">
+  <svg class="mf mf-live" data-face="5" viewBox="0 0 48 48" width="22" height="22">
+    <circle class="mf-ring" cx="24" cy="24" r="20"/>
+    <g class="mf-head">
+      <g class="mf-eyes"><ellipse class="mf-eye" cx="17.6" cy="20" rx="2" ry="2.6"/>…</g>
+      <g transform="translate(24 31)"><path class="mf-mouth" d="M-9.5 -1.5 Q0 10 9.5 -1.5"/></g>
+    </g>
+  </svg>
+</button>
+```
+
+`js/ui.js` builds these with `faceSVG(mood, size)`; `renderFaces()` fills the rail and
+`renderMoodPreview()` fills the sheet panel. `[data-reduce-motion="true"]` freezes
+every face.
+
+## Care hint and care sheet
+
+```html
+<div class="care-hint" id="careHint" hidden>
+  <div><strong>A heavy day?</strong><small id="careHintText">…</small></div>
+  <button class="btn-mini" data-act="open-care">What helps</button>
+</div>
+```
+
+Opens `#care` (a `.sheet` dialog) with `.care-item` rows for comfort measures,
+`.care-flags` for the escalation list, and `.care-note` for the non-medical
+disclaimer. Focus moves to the close button, `#app` goes `inert`, Esc closes.

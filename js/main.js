@@ -263,6 +263,8 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (page === 'calendar') UI.renderCalendar();
     if (page === 'insights') UI.renderAll();
+    if (UI.sound) UI.sound('page');
+    if (UI.haptic) UI.haptic(5);
   }
 
   function bindNav() {

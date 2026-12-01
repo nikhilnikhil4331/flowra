@@ -242,13 +242,42 @@ await wait(80);
 check('settings page active', () => $('#page-settings').classList.contains('is-active'));
 check('profile name shown', () => $('#profileName').textContent.trim() === 'Aanya');
 
-click($('#themeSeg [data-theme-opt="dark"]'));
+check('theme is locked to light', () => doc.documentElement.dataset.theme === 'light');
+check('no appearance switcher shipped', () => !$('#themeSeg'));
+check('defaults to light even with dark stored', () => {
+  store().profile.theme = 'dark';
+  window.FlowraStore.applyTheme();
+  if (doc.documentElement.dataset.theme !== 'light') throw new Error('dark leaked');
+  store().profile.theme = 'light';
+  return true;
+});
+
+console.log('\n— sound, haptics, notifications —');
+check('sound switch reflects default', () => $('#swSound').getAttribute('aria-checked') === 'true');
+check('haptics switch reflects default', () => $('#swHaptics').getAttribute('aria-checked') === 'true');
+click($('[data-act="toggle-sound"]'));
 await wait(60);
-check('dark theme applied to <html>', () => doc.documentElement.dataset.theme === 'dark');
-check('dark theme persisted', () => store().profile.theme === 'dark');
-click($('#themeSeg [data-theme-opt="light"]'));
+check('sound can be turned off', () => store().profile.sound === false);
+click($('[data-act="toggle-sound"]'));
 await wait(60);
-check('light theme restored', () => doc.documentElement.dataset.theme === 'light');
+check('sound back on', () => store().profile.sound === true);
+click($('[data-act="toggle-haptics"]'));
+await wait(60);
+check('haptics can be turned off', () => store().profile.haptics === false);
+click($('[data-act="toggle-haptics"]'));
+await wait(60);
+check('notification status is rendered', () => {
+  const t = $('#notifyStatus').textContent.trim();
+  if (!t || /checking/i.test(t)) throw new Error('status not resolved: ' + t);
+  return true;
+});
+check('notification badge is rendered', () => ['on', 'off', 'blocked'].includes($('#notifyBadge').textContent.trim()));
+check('notification plan stays discreet', () => {
+  const t = $('#notifyPlan').textContent.toLowerCase();
+  if (/period|blood|menstru/.test(t)) throw new Error('preview leaks cycle words: ' + t);
+  return true;
+});
+check('note: notifyPlan names triggers discreetly', () => $('#notifyPlan').textContent.trim().length > 10);
 
 click($('[data-act="toggle-fertile"]'));
 await wait(60);
@@ -275,6 +304,54 @@ check('export runs without throwing', () => true);
 click($('[data-act="back-home"]'));
 await wait(60);
 check('back returns home', () => $('#page-home').classList.contains('is-active'));
+
+console.log('\n— mood, care guide —');
+check('five animated mood faces', () => $$('#moodFaces .face .mf').length === 5);
+check('faces carry per-mood motion hooks', () => {
+  const faces = $$('#moodFaces .face').map((b) => b.dataset.mood).join(',');
+  if (faces !== '5,4,3,2,1') throw new Error('unexpected face order: ' + faces);
+  return true;
+});
+check('mood preview renders a face', () => !!$('#moodPreview .mf'));
+check('preview shows no-mood state', () => /no mood/i.test($('#moodPreview').textContent));
+
+const moodISO = window.FlowraUI.view.selected;
+window.FlowraStore.setMood(moodISO, 5);
+window.FlowraUI.renderMood();
+await wait(40);
+check('mood preview follows the log', () => !!$('#moodPreview .mf.mf-live'));
+check('preview mouth matches the mood', () => $('#moodPreview .mf').dataset.face === '5');
+check('logged face is marked on the rail', () => $('#moodFaces .face[data-mood="5"]').classList.contains('is-on'));
+check('preview names the mood', () => $('#moodPreview').textContent.trim().length > 0);
+window.FlowraStore.setMood(moodISO, null);
+window.FlowraUI.renderMood();
+await wait(30);
+
+click($('[data-act="open-care"]'));
+await wait(60);
+check('care sheet opens', () => $('#care').hidden === false && $('#care').classList.contains('is-open'));
+check('care sheet lists comfort measures', () => $$('#careBody .care-item').length >= 4);
+check('care sheet lists red flags', () => $$('#careBody .care-flags li').length >= 5);
+check('care sheet says it is not medical advice', () => /not medical advice/i.test($('#careBody').textContent));
+check('care sheet moves focus to close', () => doc.activeElement === $('#care .sheet-close'));
+check('app is inert behind the care sheet', () => $('#app').hasAttribute('inert'));
+click($('#care .sheet-close'));
+await wait(340);
+check('care sheet closes', () => $('#care').hidden === true);
+check('inert removed after close', () => !$('#app').hasAttribute('inert'));
+
+click($('[data-act="open-sheet"]'));
+await wait(90);
+click($('#flowRow [data-flow="heavy"]'));
+await wait(60);
+check('heavy flow reveals the care hint', () => $('#careHint').hidden === false);
+click($('#careHint [data-act="open-care"]'));
+await wait(90);
+check('heavy flow opens the flow guide', () => /heavy flow/i.test($('#careTitle').textContent));
+click($('#care .sheet-close'));
+await wait(340);
+click($('.sheet-close:not(#care .sheet-close)') || $('[data-act="close-sheet"]'));
+await wait(120);
 
 console.log('\n— navigation integrity —');
 check('tabbar has three tabs', () => $$('.tabbar .tab').length === 3);
@@ -340,3 +417,5 @@ if (fails.length) {
   console.log(fails.map((f) => ' ✗ ' + f).join('\n'));
   process.exit(1);
 }
+// the app keeps a reminder interval alive; end the harness explicitly
+process.exit(0);

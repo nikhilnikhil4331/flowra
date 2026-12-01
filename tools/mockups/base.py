@@ -299,6 +299,28 @@ def icon(cv, name, cx, cy, size, color, width=1.6):
     elif name == "lock":
         cv.rr((cx - 0.55 * s, cy - 0.05 * s, cx + 0.55 * s, cy + 0.8 * s), 2, color) if False else None
         cv.arc((cx - 0.4 * s, cy - 0.75 * s, cx + 0.4 * s, cy + 0.35 * s), 180, 360, color, width)
+    elif name == "leaf":
+        import math
+        ax, ay2 = cx - 0.45 * s, cy + 0.45 * s
+        bx, by = cx + 0.45 * s, cy - 0.45 * s
+        nx, ny = 0.7071, 0.7071
+        top_pts, bot_pts = [], []
+        for i in range(0, 17):
+            u = i / 16
+            px = ax + (bx - ax) * u
+            py = ay2 + (by - ay2) * u
+            v = 0.44 * s * math.sin(math.pi * u) ** 1.15
+            top_pts.append((px + v * nx, py + v * ny))
+            bot_pts.append((px - v * nx, py - v * ny))
+        cv.line(top_pts + bot_pts[::-1] + [top_pts[0]], color, width)
+        # short stem off the base tip
+        cv.line([(ax, ay2), (ax - 0.28 * s, ay2 + 0.28 * s)], color, width)
+    elif name == "bell":
+        cv.arc((cx - 0.62 * s, cy - 0.88 * s, cx + 0.62 * s, cy + 0.38 * s), 180, 360, color, width)
+        cv.line([(cx - 0.62 * s, cy - 0.25 * s), (cx - 0.62 * s, cy + 0.36 * s)], color, width)
+        cv.line([(cx + 0.62 * s, cy - 0.25 * s), (cx + 0.62 * s, cy + 0.36 * s)], color, width)
+        cv.line([(cx - 0.82 * s, cy + 0.36 * s), (cx + 0.82 * s, cy + 0.36 * s)], color, width)
+        cv.arc((cx - 0.26 * s, cy + 0.3 * s, cx + 0.26 * s, cy + 0.86 * s), 0, 180, color, width)
     elif name == "check":
         cv.line([(cx - 0.45 * s, cy + 0.02 * s), (cx - 0.1 * s, cy + 0.38 * s),
                  (cx + 0.5 * s, cy - 0.38 * s)], color, width + 0.4)

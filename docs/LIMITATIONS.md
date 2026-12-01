@@ -45,9 +45,17 @@ Written to be accurate rather than flattering.
 
 ## Known rough edges
 
-- The editorial onboarding/auth surface stays cream in dark mode by choice. A user who
-  set dark mode and then deletes their data will see a cream screen before the
-  graphite app returns.
+- **Reminders only fire while Flowra is open.** `checkReminders()` polls every five
+  minutes in the page and on `visibilitychange`; there is no push server and no service
+  worker notification, so a closed tab cannot wake you. Notifications also need the
+  browser's permission — the Settings row shows the real state instead of pretending.
+- **Sound and haptics are best-effort.** Tones come from a WebAudio oscillator created
+  on the first gesture (iOS needs that gesture); `navigator.vibrate` does not exist on
+  iOS Safari at all, and desktop browsers ignore it. Both switches are respected, and
+  with them off nothing is played or vibrated.
+- **The care guide is comfort information, not clinical advice.** It lists measures
+  people commonly use and the red flags that mean "see someone", and says so on screen.
+  It cannot diagnose, and it is not a substitute for a clinician.
 - The mood slider is vertical on the home column only; the sheet uses chips. That is
   intentional duplication of the same data, not two sources of truth (both write to
   `moods[date]`).
