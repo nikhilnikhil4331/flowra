@@ -23,18 +23,42 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/configure-pages@v5
+      # Pages has to be switched on once, by a human: Settings → Pages →
+      # Source: GitHub Actions. Until then this job passes quietly instead of
+      # leaving a red X on every push to main.
+      - id: pages
+        name: Is Pages enabled?
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pages")
+          if [ "$code" = "200" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Pages is enabled — deploying."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Pages is not enabled (HTTP $code) — skipping. Enable it in Settings → Pages."
+          fi
 
-      - name: Build the static site
+      - if: steps.pages.outputs.enabled == 'true'
+        uses: actions/configure-pages@v5
+
+      - if: steps.pages.outputs.enabled == 'true'
+        name: Build the static site
         run: |
           mkdir -p _site
           # ship only what the app needs
           cp -r index.html life.html manifest.webmanifest sw.js css js icons shots _site/
           cp README.md LICENSE _site/ 2>/dev/null || true
 
-      - uses: actions/upload-pages-artifact@v3
+      - if: steps.pages.outputs.enabled == 'true'
+        uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
-      - id: deployment
+      - if: steps.pages.outputs.enabled == 'true'
+        id: deployment
         uses: actions/deploy-pages@v4
