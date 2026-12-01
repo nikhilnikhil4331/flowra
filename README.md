@@ -117,8 +117,9 @@ flowra/
 ## Deploy
 
 `.github/workflows/pages.yml` publishes the static site to GitHub Pages on every push to
-`main`: enable **Settings → Pages → Source: GitHub Actions** once and the app is live at
-`https://nikhilnikhil4331.github.io/flowra/`.
+`main`. One human step is needed once: **Settings → Pages → Source: GitHub Actions**.
+Until that is done the job detects it and skips quietly instead of failing; after that,
+every push to `main` goes live at `https://nikhilnikhil4331.github.io/flowra/`.
 
 Any static host works the same way — the repo root *is* the site. On Vercel: import the
 repository, framework preset **Other**, no build command, output directory `/`.
