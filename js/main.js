@@ -24,6 +24,8 @@
     UI.init();
     bindEditorial();
     bindNav();
+    bindBack();
+    bindNativeBack();
 
     const age = performance.now();
     const minSplash = 1250;
@@ -225,6 +227,7 @@
     $('#app').hidden = false;
     UI.renderAll();
     go(location.hash ? location.hash.slice(1) : 'home');
+    pushGuard();
     maybeRemind();
   }
 
@@ -248,6 +251,105 @@
      ------------------------------------------------------------ */
   const PAGES = ['home', 'calendar', 'insights', 'settings'];
 
+  /* ------------------------------------------------------------
+     BACK BUTTON
+
+     Tabs are replaceState, so the only history entry is the page load. On Android
+     (and after a bfcache restore in a browser) a back press could therefore land
+     on the onboarding/login screen even though the person is signed in — and the
+     forward button did nothing. This keeps one guard entry in front of the app and
+     decides what a back press means: close the top layer, go home, then leave.
+     ------------------------------------------------------------ */
+  /* The guard entry is whatever history entry carries our state object, so a
+     reload, a logout and a bfcache restore can never leave us guessing whether
+     it is still there — history.state is the single source of truth. */
+  const GUARD = 'app';
+
+  function inApp() {
+    const app = $('#app');
+    return !!app && !app.hidden;
+  }
+
+  function guardState() {
+    try {
+      return !!(history.state && history.state.flowra === GUARD);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /* Keeps an entry parked in front of the app so a back press is ours to handle
+     and the onboarding/login screen can never come back from the dead. */
+  function pushGuard() {
+    if (!inApp() || guardState()) return;
+    try {
+      history.pushState({ flowra: GUARD }, '', '#' + (currentPage || 'home'));
+    } catch (e) { /* some file:// contexts refuse — the app still works */ }
+  }
+
+  /* Returns true when the back press belongs to the app (sheet, tab, guard). */
+  function handleAppBack() {
+    if (!inApp()) return false;
+    if (UI.closeTopLayer && UI.closeTopLayer()) { pushGuard(); return true; }
+    if (currentPage !== 'home') { go('home'); pushGuard(); return true; }
+    return false; // on home: let the platform have it
+  }
+
+  let webBackBound = false;
+  let nativeBackBound = false;
+
+  function bindBack() {
+    if (webBackBound) return;
+    webBackBound = true;
+    window.addEventListener('popstate', () => {
+      if (!inApp()) return;
+      // This press consumed the guard entry; re-arm it after we act.
+      if (UI.closeTopLayer && UI.closeTopLayer()) { pushGuard(); return; }
+      if (currentPage !== 'home') { go('home'); pushGuard(); return; }
+      // On home: the next press leaves the page instead of trapping the person.
+    });
+
+    // A restored page (bfcache) keeps the old DOM — including the login screen —
+    // unless we re-route it. This is the "back drops me on login" fix.
+    window.addEventListener('pageshow', (e) => {
+      if (!e.persisted) return;
+      UI.closeTopLayer && UI.closeTopLayer();
+      if (S.get().meta.onboarded) {
+        $('#ed').hidden = true;
+        $('#ed').classList.remove('is-leaving');
+        showApp();
+      } else {
+        $('#app').hidden = true;
+        showEditorial('onb1');
+      }
+    });
+
+  }
+
+  /* Capacitor: take over the hardware back button explicitly. Without this the
+     WebView walks its own history and can end up on the onboarding screen. */
+  function bindNativeBack() {
+    if (nativeBackBound) return;
+    const App = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.App;
+    if (!App || typeof App.addListener !== 'function') return;
+    nativeBackBound = true;
+    App.addListener('backButton', () => {
+      if (handleAppBack()) return;
+      if (!inApp() && onboardingBack()) return;
+      if (typeof App.exitApp === 'function') App.exitApp();
+    });
+  }
+
+  function onboardingBack() {
+    if (inApp()) return false;
+    // Mid-transition into the app: swallow the press instead of flashing back
+    // onto the last onboarding screen.
+    const ed = $('#ed');
+    if (ed && ed.classList.contains('is-leaving')) return true;
+    if (onbIndex > 0) { setScreen(ONB[onbIndex - 1]); return true; }
+    return false;
+  }
+
   function go(page) {
     if (!PAGES.includes(page)) page = 'home';
     currentPage = page;
@@ -259,7 +361,7 @@
     });
     const tabbar = $('.tabbar');
     if (tabbar) tabbar.style.visibility = page === 'settings' ? 'hidden' : '';
-    history.replaceState(null, '', '#' + page);
+    try { history.replaceState(guardState() ? { flowra: GUARD } : history.state, '', '#' + page); } catch (e) { /* ignore */ }
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (page === 'calendar') UI.renderCalendar();
     if (page === 'insights') UI.renderAll();
@@ -274,7 +376,11 @@
       const tab = e.target.closest('[data-nav]');
       if (tab) go(tab.dataset.nav);
     });
-    window.addEventListener('hashchange', () => go(location.hash.slice(1) || 'home'));
+    window.addEventListener('hashchange', () => {
+      const page = location.hash.slice(1);
+      if (!page && inApp()) { pushGuard(); history.replaceState({ flowra: GUARD }, '', '#' + currentPage); return; }
+      go(page || 'home');
+    });
   }
 
   function restart() {
@@ -286,7 +392,12 @@
     window.scrollTo(0, 0);
   }
 
-  global.FlowraApp = { go, restart, showApp };
+  global.FlowraApp = {
+    go, restart, showApp,
+    handleAppBack, onboardingBack, bindBack, bindNativeBack,
+    get page() { return currentPage; },
+    get hasGuard() { return guardState(); }
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);

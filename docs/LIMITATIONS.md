@@ -36,12 +36,15 @@ Written to be accurate rather than flattering.
   hosts that serve one. All layout verification was static (tokens, structure,
   computed contrast, DOM behaviour). Visual comparison against reference 02 still
   needs a human eye or a CI job with Playwright.
-- **jsdom is not a browser.** The 67 UI checks prove wiring, state and rendering, not
+- **jsdom is not a browser.** The 114 UI checks prove wiring, state, rendering and
+  navigation (including real `history.back()` traversal), not
   pixel output. jsdom does not implement layout, so "does it overflow" is checked by
   reasoning and CSS rules, not measurement.
 - **No real-device pass.** Safe-area insets, iOS scroll bounce, Android back gesture
   and PWA install flows were written defensively (`env(safe-area-inset-*)`,
-  `100dvh`, `overscroll-behavior`) but not tested on hardware.
+  `100dvh`, `overscroll-behavior`) but not tested on hardware. The back handling is
+  covered in jsdom with real history traversal and a simulated Capacitor bridge; a
+  hardware back press on a physical phone is still the final proof.
 
 ## The Android build
 
