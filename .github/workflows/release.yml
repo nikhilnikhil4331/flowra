@@ -63,14 +63,6 @@ jobs:
       - name: Build the APK
         run: npm run android:apk
 
-      - name: Collect the APK
-        env:
-          VERSION: ${{ steps.tag.outputs.version }}
-        run: |
-          mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/flowra-$VERSION.apk"
-          ls -lh "dist/flowra-$VERSION.apk"
-
       - name: Pack the app
         env:
           VERSION: ${{ steps.tag.outputs.version }}
@@ -97,6 +89,14 @@ jobs:
           (cd dist && zip -qr "$NAME.zip" "$NAME")
           unzip -l "dist/$NAME.zip" | tail -1
           ls -lh "dist/$NAME.zip"
+
+      - name: Collect the APK
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/flowra-$VERSION.apk"
+          ls -lh "dist/flowra-$VERSION.apk"
+
 
       - name: Collect release notes
         env:
@@ -156,18 +156,24 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
           VERSION: ${{ steps.tag.outputs.version }}
         run: |
-          set -euo pipefail
-          ASSETS=("dist/flowra-$VERSION.zip" "dist/flowra-$VERSION.apk" \
-                  "shots/flowra-ui-board.png" "shots/care.png")
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG exists — uploading assets."
-            gh release upload "$TAG" "${ASSETS[@]}" --clobber
-            [ -s /tmp/notes.md ] && gh release edit "$TAG" --notes-file /tmp/notes.md
-          elif [ -s /tmp/notes.md ]; then
-            gh release create "$TAG" --title "Flowra $VERSION" \
-              --notes-file /tmp/notes.md "${ASSETS[@]}"
+          set -uo pipefail
+          echo "tag=$TAG version=$VERSION"
+          ls -lh dist shots/*.png
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            if [ -s /tmp/notes.md ]; then
+              gh release create "$TAG" --title "Flowra $VERSION" --notes-file /tmp/notes.md \
+                || { echo "::error::could not create the release"; exit 1; }
+            else
+              gh release create "$TAG" --title "Flowra $VERSION" --generate-notes \
+                || { echo "::error::could not create the release"; exit 1; }
+            fi
           else
-            gh release create "$TAG" --title "Flowra $VERSION" \
-              --generate-notes "${ASSETS[@]}"
+            echo "release $TAG already exists — uploading assets only"
+            [ -s /tmp/notes.md ] && gh release edit "$TAG" --notes-file /tmp/notes.md || true
           fi
+          for asset in "dist/flowra-$VERSION.zip" "dist/flowra-$VERSION.apk" \
+                       shots/flowra-ui-board.png shots/care.png; do
+            echo "uploading $asset"
+            gh release upload "$TAG" "$asset" --clobber || echo "::warning::upload failed: $asset"
+          done
           gh release view "$TAG" --json url,assets --jq '.url, (.assets[] | "\(.name) \(.size) bytes")'
