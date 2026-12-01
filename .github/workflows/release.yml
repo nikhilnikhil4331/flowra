@@ -73,15 +73,43 @@ jobs:
       - name: Collect release notes
         env:
           VERSION: ${{ steps.tag.outputs.version }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
+          set -euo pipefail
+          REPO="${{ github.repository }}"
+          {
+            echo "### Download"
+            echo
+            echo "**[flowra-$VERSION.zip](https://github.com/$REPO/releases/download/$TAG/flowra-$VERSION.zip)**"
+            echo "— the whole app, static files only."
+            echo
+            echo '```bash'
+            echo "unzip flowra-$VERSION.zip && cd flowra-$VERSION"
+            echo "python3 -m http.server 5173      # any static server works"
+            echo "# open http://localhost:5173 → Install app / Add to Home Screen"
+            echo '```'
+            echo
+            echo "No build step, no dependencies, no server, no account. Everything you log stays"
+            echo "in this browser's storage on your device; *Settings → Export my data* writes it out."
+            echo
+            echo "Also attached: \`flowra-ui-board.png\` (all eight screens) and \`care.png\` (the care guide)."
+            echo
+            echo "### What changed"
+            echo
+          } > /tmp/notes.md
           awk -v v="[$VERSION]" '
-            index($0, "## " v) == 1 { on = 1; print; next }
+            index($0, "## " v) == 1 { on = 1; next }
             on && /^## \[/ { exit }
             on { print }
-          ' CHANGELOG.md > /tmp/notes.md
-          if [ ! -s /tmp/notes.md ]; then
-            echo "No CHANGELOG entry for $VERSION — the release will use generated notes." >&2
-          fi
+          ' CHANGELOG.md >> /tmp/notes.md
+          {
+            echo
+            echo "---"
+            echo
+            echo "**Flowra is a personal tracker, not a medical device.** Predictions are estimates"
+            echo "from your own records; the care guide is comfort information, not advice."
+            echo "See [docs/LIMITATIONS.md](https://github.com/$REPO/blob/$TAG/docs/LIMITATIONS.md)."
+          } >> /tmp/notes.md
           cat /tmp/notes.md
 
       - name: Publish
