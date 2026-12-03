@@ -991,6 +991,8 @@
     requestAnimationFrame(() => els.sheet.classList.add('is-open'));
     document.body.style.overflow = 'hidden';
     feedback('open');
+    syncSheetFlag();
+    if (global.FlowraBuddy && global.FlowraBuddy.hideWhisper) global.FlowraBuddy.hideWhisper();
 
     // focus handling: the app behind the sheet is inert while it is open
     view.lastFocus = document.activeElement;
@@ -1011,8 +1013,9 @@
       try { view.lastFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     }
     view.lastFocus = null;
+    syncSheetFlag();
     if (sheetCloseTimer) clearTimeout(sheetCloseTimer);
-    sheetCloseTimer = setTimeout(() => { els.sheet.hidden = true; sheetCloseTimer = null; }, 300);
+    sheetCloseTimer = setTimeout(() => { els.sheet.hidden = true; sheetCloseTimer = null; syncSheetFlag(); }, 300);
   }
 
   function renderSheetPeriod(rec) {
@@ -1586,6 +1589,14 @@
 
   let careCloseTimer = null;
 
+  /* One place that answers "is any sheet up?" — the buddy's whisper and a few
+     transitions key off it, so every open/close updates it. */
+  function syncSheetFlag() {
+    const any = Array.from(document.querySelectorAll('.sheet'))
+      .some((el) => !el.hidden && el.classList.contains('is-open'));
+    document.body.classList.toggle('has-sheet', any);
+  }
+
   function openCare(kind) {
     const el = $('#care');
     if (!el) return;
@@ -1600,6 +1611,8 @@
     requestAnimationFrame(() => el.classList.add('is-open'));
     document.body.style.overflow = 'hidden';
     feedback('open');
+    syncSheetFlag();
+    if (global.FlowraBuddy && global.FlowraBuddy.hideWhisper) global.FlowraBuddy.hideWhisper();
     const close = el.querySelector('.sheet-close');
     if (close) close.focus({ preventScroll: true });
   }
@@ -1671,6 +1684,21 @@
     }
   }
 
+  /* where she is in the three-phase loop, as three bars */
+  function renderPlanTrack(chosen) {
+    const track = $('#planTrack');
+    if (!track) return;
+    const order = (global.FlowraGuide && global.FlowraGuide.PLAN_ORDER) || ['pre', 'period', 'after'];
+    const live = phaseKey();
+    const nowIndex = order.indexOf(live);
+    const chosenIndex = order.indexOf(chosen);
+    track.innerHTML = order.map((k, i) => {
+      const cls = k === live ? 'is-now'
+        : (nowIndex > -1 && chosenIndex > nowIndex && i > nowIndex && i <= chosenIndex ? 'is-done' : '');
+      return `<span class="${cls}"></span>`;
+    }).join('') + `<i>${escapeHtml((planData(chosen) || {}).label || '')}</i>`;
+  }
+
   function renderPlan(key) {
     const body = $('#planBody');
     if (!body) return;
@@ -1690,7 +1718,15 @@
     if (title) title.textContent = plan.cards ? plan.label : '';
     const sub = $('#planSheetSub');
     if (sub) sub.textContent = plan.sub || '';
+    renderPlanTrack(chosen);
+    const hero = plan.cards[0] && plan.cards[0].rows[0];
     body.innerHTML = `<p class="plan-why">${escapeHtml(plan.why || '')}</p>` +
+      (hero ? `<div class="plan-hero">
+        <span class="plan-hero-ico"><svg width="16" height="16"><use href="#${plan.icon}"/></svg></span>
+        <div><span class="plan-hero-k">One thing for today</span>
+          <strong>${escapeHtml(hero[0])}</strong>
+          <p>${escapeHtml(hero[1])}</p></div>
+      </div>` : '') +
       plan.cards.map((card) => `
         <div class="plan-block">
           <p class="plan-block-head"><svg width="12" height="12"><use href="#${card.icon}"/></svg>${escapeHtml(card.title)}</p>
@@ -1720,6 +1756,8 @@
     requestAnimationFrame(() => el.classList.add('is-open'));
     document.body.style.overflow = 'hidden';
     feedback('open');
+    syncSheetFlag();
+    if (global.FlowraBuddy && global.FlowraBuddy.hideWhisper) global.FlowraBuddy.hideWhisper();
     const close = el.querySelector('.sheet-close');
     if (close) close.focus({ preventScroll: true });
   }
@@ -1733,7 +1771,8 @@
     if (appEl) appEl.removeAttribute('inert');
     document.body.style.overflow = '';
     planCloseTimer && clearTimeout(planCloseTimer);
-    planCloseTimer = setTimeout(() => { el.hidden = true; planCloseTimer = null; }, 300);
+    syncSheetFlag();
+    planCloseTimer = setTimeout(() => { el.hidden = true; planCloseTimer = null; syncSheetFlag(); }, 300);
   }
 
   function planOpen() {
@@ -1762,6 +1801,7 @@
     if (!el) return;
     if (el.classList.contains('is-open')) feedback('close');
     el.classList.remove('is-open');
+    syncSheetFlag();
     const appEl = document.getElementById('app');
     if (appEl) appEl.removeAttribute('inert');
     document.body.style.overflow = '';
@@ -2039,6 +2079,8 @@
     document.body.style.overflow = 'hidden';
     timerRender();
     feedback('open');
+    syncSheetFlag();
+    if (global.FlowraBuddy && global.FlowraBuddy.hideWhisper) global.FlowraBuddy.hideWhisper();
     const close = t.sheet.querySelector('.sheet-close');
     if (close && close.focus) { try { close.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
   }
@@ -2474,7 +2516,7 @@
   global.FlowraUI = {
     init, renderAll, syncView, openSheet, closeSheet, toast,
     view, MOODS, FLOW, SYMPTOMS, renderRing, renderCalendar,
-    openCare, closeCare, closeTopLayer, sound, haptic, feedback, renderFaces, renderMoodPreview, renderMood,
+    openCare, closeCare, closeTopLayer, syncSheetFlag, sound, haptic, feedback, renderFaces, renderMoodPreview, renderMood,
     openTimer, closeTimer, bindTimer, timerStart, timerPause, timerReset, timerRender, timer,
     renderLateCard, renderPlanCard, renderPlan, openPlan, closePlan, planOpen, phaseKey, renderCarePlanList,
     pushNotification, renderNotifyStatus, refreshNativePermission, scheduleNativeDaily,

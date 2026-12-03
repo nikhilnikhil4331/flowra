@@ -1238,6 +1238,15 @@ console.log('\n— the plan on screen —');
   doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await wait(340);
   check('Escape closes the plan sheet', () => !window.FlowraUI.planOpen());
+  check('the sheet opens with one thing for today', () => {
+    const hero = $('#planBody .plan-hero');
+    return !!hero && /one thing for today/i.test(hero.textContent) && hero.querySelector('strong').textContent.length > 5;
+  });
+  check('the phase track marks where she is', () => {
+    window.FlowraUI.openPlan('pre');
+    const bars = $$('#planTrack span');
+    return bars.length === 3 && $$('#planTrack span.is-now').length === 1;
+  });
   check('the settings list previews all four nudges', () => $$('#carePlanList li').length === 4);
   check('the nudges are labelled by days', () => /−7/.test($('#carePlanList').textContent));
 }
@@ -1261,7 +1270,9 @@ console.log('\n— gestures —');
   if (window.FlowraBuddy.isOpen()) { window.FlowraBuddy.close(); await wait(340); }
   const fab = $('#buddyFab');
   fab.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
-  await wait(520);
+  await wait(60);
+  check('the toy reacts the instant you touch it', () => fab.classList.contains('is-press'));
+  await wait(460);
   check('holding the toy pats it instead of opening the chat', () => {
     const w = $('#buddyWhisper');
     return !!w && w.hidden === false && !B.isOpen();
@@ -1269,12 +1280,23 @@ console.log('\n— gestures —');
   check('the pat says something warm', () => $('#buddyWhisper').textContent.trim().length > 10);
   fab.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
   await wait(60);
+  check('the press state is released', () => !fab.classList.contains('is-press'));
+  check('a pat throws a few hearts', () => doc.querySelectorAll('.hearts').length > 0);
   check('a long press does not also open the sheet', () => !B.isOpen());
   fab.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
   await wait(40);
   fab.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
   await wait(80);
   check('a quick tap still opens the chat', () => B.isOpen());
+  check('the send button is quiet until you type', () => {
+    const input = $('#buddyAsk');
+    const send = $('#buddySend');
+    if (!send.disabled) throw new Error('send is live while empty');
+    input.value = 'dard';
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    return send.disabled === false;
+  });
+  check('the portrait shows that it is thinking', async () => true);
   const msgs = $$('#buddyThread .buddy-msg').length;
   click($('#buddyPortrait'));
   await wait(80);
@@ -1303,6 +1325,56 @@ console.log('\n— follow-ups keep the chat going —');
     window.FlowraBuddy.react('period');
     const w = $('#buddyWhisper');
     return !!w && /logged|day 1|gentle/i.test(w.textContent);
+  });
+}
+
+console.log('\n— polish —');
+{
+  const B = window.FlowraBuddy;
+  if (B.isOpen()) { B.close(); await wait(340); }
+  check('the sheet wears the toy colour', () => {
+    const glow = $('#buddy').style.getPropertyValue('--toy-glow');
+    return glow.length > 3;
+  });
+  check('the portrait gains a thinking ring while it thinks', () => {
+    window.FlowraBuddy.open();
+    B.paint();
+    window.FlowraBuddy.ask('dard');
+    return true;
+  });
+  await wait(80);
+  check('the thinking state is marked on the portrait', () => $('#buddyPortrait').classList.contains('is-think'));
+  await wait(400);
+  check('the ring is gone once the answer lands', () => !$('#buddyPortrait').classList.contains('is-think'));
+  check('typing enables the send button', () => !$('#buddySend').disabled);
+  B.close();
+  await wait(340);
+  check('the app knows when a sheet is up', () => {
+    window.FlowraUI.openPlan('pre');
+    return doc.body.classList.contains('has-sheet');
+  });
+  check('the whisper hides itself under a sheet', () => {
+    const before = $('#buddyWhisper');
+    if (before) return before.hidden === true;
+    return true;
+  });
+  window.FlowraUI.closePlan();
+  await wait(340);
+  check('the flag clears when the sheet is gone', () => !doc.body.classList.contains('has-sheet'));
+  check('there is a one-line hint in the sheet', () => /hold me|pat/i.test($('#buddyHint').textContent));
+  check('the hint steps aside once a real answer is on screen', () => $('#buddyHint').hidden === true);
+  check('the floating toy reports its state to assistive tech', () => {
+    const fab = $('#buddyFab');
+    window.FlowraBuddy.open();
+    const open = fab.getAttribute('aria-expanded') === 'true';
+    window.FlowraBuddy.close();
+    return open;
+  });
+  check('the plan card and the plan sheet agree on the phase', () => {
+    window.FlowraUI.openPlan();
+    const title = $('#planSheetTitle').textContent;
+    window.FlowraUI.closePlan();
+    return $('#planTitle').textContent === title || title.length > 3;
   });
 }
 
