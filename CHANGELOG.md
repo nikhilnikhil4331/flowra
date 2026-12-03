@@ -4,6 +4,49 @@ All notable changes to Flowra are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.1] — 2026-12-01
+
+Buddy. A soft-toy companion you can ask things, and a written library behind every answer —
+late periods, food, movement, heavy pain, heavy bleeding, and "something happened" mid-period.
+
+### Added
+- **Your buddy.** A floating soft toy — Momo, Pea, Mochi or Lulu — opens a chat sheet with a
+  greeting, suggestion chips and a box to type in. Answers arrive in about a third of a second,
+  with the toy thinking, then happy or worried. The choice is remembered in `profile.buddy` and
+  switchable from Settings or from the sheet itself. Four hand-drawn SVG bodies (blob, bunny,
+  bear, cloud) × five moods, no images, no GIFs.
+- **A guide library (`js/guide.js`).** Eight written topics — `late`, `body`, `food`, `move`,
+  `pain`, `bleed`, `during`, `care` — each with body rows, red flags and a "what to ask a
+  clinician" line. A tag-scored matcher reads Hinglish and English: *"period late hai"*,
+  *"bahut dard"*, *"khoon zyada"*, *"kya khaun"*, *"exercise kya karun"* all land correctly;
+  an unrelated question is **not** force-matched, it falls back and points at a clinic.
+- **"Your period is late" card.** Home surfaces how many days late, in plain words, with one
+  tap into the `late` topic — reasons, when to test, first-morning urine, when lateness means
+  thyroid or PCOS, and when three months without a period needs someone.
+- **It has been paying attention.** The greeting reads your own records: on your period it says
+  which day, in the days before it says how many, after a late start it says how late — and it
+  notices what you already logged today. No prediction is invented, nothing leaves the phone.
+- **A late-check reminder.** Three days after the first estimated start, one discreet local
+  notification: *"Your usual pattern is running a little late. Nothing to do — note it when it
+  arrives."* Same times, same switch, no new permission.
+
+### Safety
+- Answers come **only** from the bundled notes: no network, no model, no account. The privacy
+  promise is unchanged and asserted in the test suite (`no fetch`, no `XMLHttpRequest`).
+- Every topic carries visible red flags; `pain`, `bleed` and `late` say *see a doctor* in the
+  card, not only in a footer. Medicines are named generically (paracetamol, ibuprofen,
+  naproxen) with **no invented dose** — read the pack, ask a pharmacist — and anti-inflammatories
+  come with the "who should not self-treat" list.
+- "Not a diagnosis" sits in the greeting and in every consequential card.
+
+### Changed
+- `Escape` and the phone back button close layers in the order *timer → buddy → care → log*.
+- Actions inside a buddy reply (start the comfort timer, open the care guide, log the day)
+  close the buddy and hand over, instead of stacking two sheets.
+- `docs/LIMITATIONS.md` now states exactly what the buddy will and will not answer.
+- 47 new DOM assertions (201 → 248) covering matcher intent, the buddy flow, the toy picker,
+  the late card and the "no network, no dose, always a warning" rules.
+
 ## [2.3.0] — 2026-12-01
 
 Feel. Haptics, sound, a comfort timer, animated mood emoji and reminders that actually

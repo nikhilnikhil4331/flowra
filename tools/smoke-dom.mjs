@@ -58,7 +58,7 @@ function boot(preset) {
       window.document.head.appendChild(style);
     } catch (err) { console.log('  [css] ' + f + ': ' + err.message); }
   }
-  for (const f of ['js/cycle.js', 'js/store.js', 'js/ui.js', 'js/main.js']) {
+  for (const f of ['js/cycle.js', 'js/store.js', 'js/ui.js', 'js/guide.js', 'js/buddy.js', 'js/main.js']) {
     window.eval(fs.readFileSync(f, 'utf8'));
   }
   return { dom, window, doc: window.document };
@@ -1062,6 +1062,115 @@ console.log('\n— reminder settings —');
     return p.reminderHour === 7 && p.reminderMinute === 45;
   });
   check('the plan text mentions the time', () => /7:45|07:45/.test($('#notifyPlan').textContent));
+}
+
+
+console.log('\n— guide library —');
+{
+  const G = window.FlowraGuide;
+  check('the guide library is exposed', () => !!G && typeof G.matchTopic === 'function');
+  const ids = Object.keys(G.TOPICS);
+  check('eight topics are bundled', () => ids.length === 8);
+  check('every topic explains the body in rows', () => ids.every((id) => {
+    const t = G.TOPICS[id];
+    return Array.isArray(t.body) && t.body.length >= 2 && t.body.every((r) => Array.isArray(r) && r[0] && r[1]);
+  }));
+  check('every topic carries its own "get seen" flags', () => ids.every((id) => Array.isArray(G.TOPICS[id].flags) && G.TOPICS[id].flags.length > 0));
+  check('every topic tells you what to ask a clinician', () => ids.every((id) => typeof G.TOPICS[id].ask === 'string' && G.TOPICS[id].ask.length > 10));
+  check('“period late hai” lands on the late topic', () => G.matchTopic('period late hai') === 'late');
+  check('“period is late” works in English too', () => G.matchTopic('my period is late') === 'late');
+  check('“bahut dard ho raha hai” lands on pain', () => G.matchTopic('bahut dard ho raha hai') === 'pain');
+  check('“khoon zyada aa raha hai” lands on bleeding', () => G.matchTopic('khoon zyada aa raha hai') === 'bleed');
+  check('“kya khaun” lands on food', () => G.matchTopic('kya khaun') === 'food');
+  check('“exercise kya karun” lands on movement', () => G.matchTopic('exercise kya karun') === 'move');
+  check('an unrelated question is not force-matched', () => G.matchTopic('mera naam kya hai') === null);
+  check('the clinically serious topics name a clinician', () => ['pain', 'bleed', 'late'].every((id) => /doctor|clinician|hospital/i.test(JSON.stringify(G.TOPICS[id]))));
+  check('no dose is invented anywhere in the notes', () => !/\b\d+\s?(mg|ml|tablet|tab)\b/i.test(JSON.stringify(G.TOPICS)));
+  const src = fs.readFileSync('js/guide.js', 'utf8') + fs.readFileSync('js/buddy.js', 'utf8');
+  check('the buddy never reaches the network', () => !/fetch\(|XMLHttpRequest|sendBeacon|WebSocket/.test(src));
+}
+
+console.log('\n— buddy —');
+{
+  const B = window.FlowraBuddy;
+  check('the buddy is exposed', () => !!B && typeof B.open === 'function');
+  check('the floating buddy is on screen', () => {
+    const fab = $('#buddyFab');
+    return !!fab && fab.querySelector('svg') !== null;
+  });
+  check('the sheet starts hidden', () => $('#buddy').hidden === true);
+  click($('#buddyFab'));
+  await wait(60);
+  check('tapping the buddy opens its sheet', () => $('#buddy').hidden === false && B.isOpen());
+  check('the buddy says hello in its own voice', () => $('#buddyThread .buddy-msg') !== null);
+  check('the greeting is honest about not being a doctor', () => /clinician|doctor/i.test($('#buddyThread').textContent));
+  check('the buddy says what it has noticed in your records', () => {
+    const text = $('#buddyThread').textContent;
+    return /day \d+|days until|on day|past its usual/i.test(text);
+  });
+  check('every suggestion is offered as a chip', () => $$('#buddyChips .buddy-chip').length === window.FlowraGuide.SUGGESTIONS.length);
+  const before = $$('#buddyThread .buddy-msg').length;
+  click($('#buddyChips .buddy-chip[data-buddy-topic="pain"]'));
+  await wait(80);
+  check('your tap appears as your own question', () => $$('#buddyThread .buddy-msg.is-me').length >= 1);
+  check('the buddy shows typing dots while it thinks', () => $('#buddyThread .is-typing') !== null);
+  await wait(400);
+  check('typing dots are cleaned up', () => $('#buddyThread .is-typing') === null);
+  check('the pain question gets a full card', () => {
+    const card = $('#buddyThread .buddy-card');
+    return !!card && card.querySelectorAll('.buddy-list li').length >= 2;
+  });
+  check('the card warns when to get seen', () => $('#buddyThread .buddy-flags') !== null);
+  check('the card repeats that this is not a diagnosis', () => /not a diagnosis|doctor|pharmacist/i.test($('#buddyThread').textContent));
+
+  const ask = $('#buddyAsk');
+  ask.value = 'khoon zyada aa raha hai';
+  $('#buddyForm').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await wait(400);
+  check('typing a question works too', () => $$('#buddyThread .buddy-card').length >= 2);
+  check('the ask box is cleared after sending', () => ask.value === '');
+
+  const count = $$('#buddyThread .buddy-card').length;
+  ask.value = 'mera naam kya hai';
+  $('#buddyForm').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await wait(400);
+  check('an unknown question falls back instead of guessing', () => $$('#buddyThread .buddy-card').length === count);
+  check('the fallback points at a clinician', () => /clinician/i.test($('#buddyThread').textContent));
+
+  check('four toys are offered', () => $$('#buddyPicker .toy-pick').length === 4);
+  check('the current toy is marked', () => $$('#buddyPicker .toy-pick.is-on').length === 1);
+  click($('#buddyPicker .toy-pick[data-buddy-pick="lulu"]'));
+  await wait(80);
+  check('picking a toy changes the buddy', () => window.FlowraStore.get().profile.buddy === 'lulu');
+  check('the header follows the new toy', () => $('#buddyTitle').textContent === 'Lulu');
+  check('the portrait is redrawn', () => $('#buddyPortrait svg') !== null);
+  window.FlowraBuddy.setToy('momo', true);
+  await wait(40);
+
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await wait(80);
+  check('Escape closes the buddy', () => !B.isOpen());
+
+  window.FlowraBuddy.open();
+  await wait(80);
+  window.history.back();
+  await wait(160);
+  check('the phone back button closes the buddy', () => !B.isOpen());
+  await wait(320);
+  check('the sheet is fully gone afterwards', () => $('#buddy').hidden === true);
+}
+
+console.log('\n— period running late —');
+{
+  check('no late card on a fresh account', () => $('#lateCard').hidden === true);
+  const alt = boot({ periods: [{ id: 'late-1', start: isoOffset(-40), end: isoOffset(-36) }] });
+  const card = alt.doc.querySelector('#lateCard');
+  check('a late period raises a card on home', () => !!card && card.hidden === false);
+  check('the card says how late, in plain words', () => /\bdays? late\b/i.test(alt.doc.querySelector('#lateTitle').textContent));
+  check('the card offers a way to understand it', () => !!alt.doc.querySelector('#lateCard [data-act="ask-late"]'));
+  const guide = alt.window.FlowraGuide.TOPICS.late;
+  check('the late topic says when to test', () => /test/i.test(JSON.stringify(guide)));
+  check('the late topic says when late needs a clinician', () => /3 months|three months|thyroid|PCOS/i.test(JSON.stringify(guide)));
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

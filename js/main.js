@@ -58,6 +58,7 @@
       () => S.load(),
       () => S.applyTheme(),
       () => UI.init(),
+      () => global.FlowraBuddy && global.FlowraBuddy.bind(),
       () => bindEditorial(),
       () => bindNav(),
       () => bindBack(),

@@ -5,7 +5,7 @@ record kept on your own device — no account, no server, no tracking.
 
 [![CI](https://github.com/nikhilnikhil4331/flowra/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nikhilnikhil4331/flowra/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3B3B33.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.3.0-EA0A6D.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.3.1-EA0A6D.svg)](CHANGELOG.md)
 [![Installable PWA](https://img.shields.io/badge/PWA-installable-F0F0F2.svg)](manifest.webmanifest)
 
 ![Flowra screens](shots/flowra-ui-board.png)
@@ -29,6 +29,13 @@ linked from *Settings → Life & routines*.
 - **Insights** — averages, variation and cycle history, only from what you recorded.
 - **Care guide** — what helps on a heavy-pain or heavy-bleeding day, plus the red flags
   that mean "see someone". Comfort information, never a diagnosis.
+- **Your buddy** — a soft-toy companion (four toys, five moods, hand-drawn SVG) that answers
+  questions about late periods, food, movement, pain, bleeding and "something happened".
+  Every answer comes from a written library bundled in the app: no network, no model, no
+  account. Red flags are always on screen, medicine names never come with invented doses,
+  and an unrelated question falls back to "please ask a clinician" instead of guessing.
+- **"Running late"** — home says how many days late, one tap explains what can shift a cycle
+  and when to test, and a discreet notification arrives three days after the estimated start.
 - **Comfort timer** — a 5/10/15/20-minute countdown for a heat pad, breathing or resting.
   Progress ring, pause/resume, a live pill above the tab bar, a clock in the page title,
   and a phone notification at the end so a locked screen still rings.
@@ -104,7 +111,7 @@ CI builds the APK on every push that touches the app and attaches it to releases
 npm test              # 19 cycle-engine tests, zero dependencies
 npm run lint:css      # balanced CSS, no orphan declarations
 npm install           # jsdom, only for the DOM test (Node 22.22+)
-npm run test:dom      # 201 checks against the real markup
+npm run test:dom      # 248 checks against the real markup
 npm run check         # all three
 ```
 
@@ -149,11 +156,13 @@ flowra/
 │   ├── cycle.js             cycle engine — no DOM, unit tested
 │   ├── store.js             local-first persistence + local account
 │   ├── ui.js                rendering, interaction, sheets, toasts, sound, care guide
+│   ├── guide.js             the written library the buddy answers from (8 topics)
+│   ├── buddy.js             soft-toy companion: 4 toys, 5 moods, chat sheet
 │   ├── main.js              boot, onboarding machine, auth, routing
 │   └── app.js               legacy logic for life.html
 ├── tests/cycle.test.mjs     19 engine tests (node --test, no dependencies)
 ├── tools/
-│   ├── smoke-dom.mjs        201-check DOM smoke test (needs jsdom)
+│   ├── smoke-dom.mjs        248-check DOM smoke test (needs jsdom)
 │   ├── build-www.mjs        builds www/ for the Android shell + syncs the version
 │   ├── make-android-assets.py  launcher icons, splash screens, status-bar icon
 │   ├── css-check.mjs        structural CSS check
