@@ -48,6 +48,16 @@ function boot(preset) {
   window.addEventListener('error', (e) => console.log('  [window error] ' + e.message));
 
   if (preset) window.localStorage.setItem('flowra.v2', JSON.stringify(preset));
+  // The real stylesheets, so computed styles can be asserted: a layer that is
+  // "hidden" in the DOM but still painted on top of the app is a bug jsdom would
+  // otherwise never see.
+  for (const f of ['css/tokens.css', 'css/editorial.css', 'css/ui.css']) {
+    try {
+      const style = window.document.createElement('style');
+      style.textContent = fs.readFileSync(f, 'utf8');
+      window.document.head.appendChild(style);
+    } catch (err) { console.log('  [css] ' + f + ': ' + err.message); }
+  }
   for (const f of ['js/cycle.js', 'js/store.js', 'js/ui.js', 'js/main.js']) {
     window.eval(fs.readFileSync(f, 'utf8'));
   }
@@ -779,6 +789,46 @@ console.log('\n— shipped service worker —');
     /if \(NATIVE_SHELL\) return;/.test(sw));
   check('bundled fonts are part of the offline shell', () =>
     ['inter-latin-var.woff2', 'fraunces-latin-var.woff2'].every((f) => sw.includes(f)));
+}
+
+console.log('\n— nothing covers the app (computed styles) —');
+{
+  const b = boot();
+  const w = b.window, d = b.doc;
+  const q = (sel) => d.querySelector(sel);
+  const css = (sel) => w.getComputedStyle(q(sel)).display;
+  await wait(2200);
+
+  check('onboarding shows the editorial layer', () => css('#ed') !== 'none' && css('#app') === 'none');
+
+  q('[data-act="skip-onboarding"]').click();
+  await wait(1600);
+  check('after skip the editorial layer is really gone', () =>
+    w.getComputedStyle(d.getElementById('ed')).display === 'none');
+  check('after skip the app is really visible', () => {
+    const disp = w.getComputedStyle(d.getElementById('app')).display;
+    if (disp === 'none') throw new Error('#app is display:none');
+    return true;
+  });
+  check('the app has a background, not the canvas', () =>
+    w.getComputedStyle(d.getElementById('app')).backgroundColor !== 'rgba(0, 0, 0, 0)');
+  check('the page body paints the shell colour', () =>
+    w.getComputedStyle(d.body).backgroundColor !== 'rgba(0, 0, 0, 0)');
+  check('hidden rows stay hidden', () => w.getComputedStyle(d.getElementById('installRow')).display === 'none');
+
+  q('[data-act="open-sheet"]').click();
+  await wait(360);
+  check('the log sheet paints when open', () => w.getComputedStyle(d.getElementById('sheet')).display !== 'none');
+  q('#sheet [data-act="close-sheet"], #sheet .sheet-close').click();
+  await wait(420);
+  check('the log sheet is display:none once closed', () => w.getComputedStyle(d.getElementById('sheet')).display === 'none');
+
+  q('[data-act="open-care"]').click();
+  await wait(360);
+  check('the care sheet paints when open', () => w.getComputedStyle(d.getElementById('care')).display !== 'none');
+  q('#care [data-act="close-care"]').click();
+  await wait(420);
+  check('the care sheet is display:none once closed', () => w.getComputedStyle(d.getElementById('care')).display === 'none');
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

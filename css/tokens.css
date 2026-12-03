@@ -114,6 +114,12 @@
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
 
+/* ---------- the hidden attribute must always win ----------
+   `.ed { display: flex }` used to override `[hidden]`, so the editorial layer
+   stayed on top of the app after onboarding — a blank white/cream screen where
+   nothing could be tapped. Any component that sets `display` needs this. */
+[hidden] { display: none !important; }
+
 html {
   -webkit-text-size-adjust: 100%;
   /* an installed app should never reload itself on a downward flick */

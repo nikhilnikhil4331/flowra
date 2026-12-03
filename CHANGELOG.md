@@ -4,6 +4,32 @@ All notable changes to Flowra are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.2] — 2026-12-01
+
+**The white screen after onboarding.** This was the real bug behind most of the
+reports: the editorial layer never actually left the screen.
+
+### Fixed
+- **\`[hidden]\` was being ignored by the editorial layer.** \`.ed { display: flex }\`
+  beats the browser's \`[hidden] { display: none }\` (same specificity, later in the
+  cascade), so \`#ed.hidden = true\` painted a full-screen cream layer at \`z-index: 40\`
+  on top of the app. Every onboarding screen inside it was at \`opacity: 0\`, so what you
+  saw after finishing onboarding or tapping “Skip” was an empty white screen with no
+  tap targets — and any back press then made one of those screens active again, which
+  looked exactly like “it goes back to the login page”.
+  A single rule, \`[hidden] { display: none !important; }\`, now makes the attribute
+  authoritative for every component. The log sheet, care guide, care hint and install
+  row had each been patched one by one; this covers all of them and anything added later.
+- **The DOM smoke test now loads the real stylesheets** and asserts computed styles, so
+  a layer that is “hidden” in the DOM but still painted on top of the app fails CI.
+  New checks: onboarding shows the editorial layer; after skip the editorial is
+  \`display: none\` and the app is painted with a background; sheets and the care guide
+  are \`display: none\` when closed and painted when open.
+
+### Notes
+- 168 checks now. If you are on an Android build, install 2.2.2: your app may reload
+  once on first launch while the old cached copy is cleared (2.2.1 behaviour).
+
 ## [2.2.1] — 2026-12-01
 
 Phone-stability release. The headline: **fixes now actually reach an installed app.**
