@@ -483,7 +483,7 @@
     if (page === 'calendar') UI.renderCalendar();
     if (page === 'insights') UI.renderAll();
     if (UI.sound) UI.sound('page');
-    if (UI.haptic) UI.haptic(5);
+    if (UI.haptic) UI.haptic('open');
   }
 
   function bindNav() {

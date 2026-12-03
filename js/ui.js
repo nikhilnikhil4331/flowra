@@ -15,11 +15,11 @@
   const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   const MOODS = {
-    5: { key: 'verygood', label: 'Very good' },
-    4: { key: 'good', label: 'Good' },
-    3: { key: 'neutral', label: 'Neutral' },
-    2: { key: 'low', label: 'Low' },
-    1: { key: 'verylow', label: 'Very low' }
+    5: { key: 'verygood', label: 'Very good', emoji: '😊' },
+    4: { key: 'good', label: 'Good', emoji: '🙂' },
+    3: { key: 'neutral', label: 'Neutral', emoji: '😐' },
+    2: { key: 'low', label: 'Low', emoji: '😕' },
+    1: { key: 'verylow', label: 'Very low', emoji: '😔' }
   };
 
   const FLOW = [
@@ -87,6 +87,7 @@
     };
 
     renderFaces();
+    bindTimer();
     bindInstall();
     bindGlobal();
     bindSheet();
@@ -126,12 +127,62 @@
     return B && b !== a ? `${f(A)} – ${f(B)}` : f(A);
   };
 
-  function haptic(ms) {
+  /* ---------------------------------------------------------
+     FEEDBACK — haptics + sound, one vocabulary for the whole app.
+     Native shells use @capacitor/haptics (real impact/notification
+     feedback); the browser falls back to the Vibration API.
+     --------------------------------------------------------- */
+  const HAPTIC = {
+    tap:     { ms: 8,  style: 'LIGHT' },
+    toggle:  { ms: 12, style: 'LIGHT' },
+    open:    { ms: 10, style: 'LIGHT' },
+    close:   { ms: 8,  style: 'LIGHT' },
+    select:  { ms: 6,  style: 'SELECTION' },
+    save:    { ms: [12, 40, 18], style: 'MEDIUM' },
+    success: { ms: [14, 50, 14, 50, 26], style: 'SUCCESS' },
+    warn:    { ms: [26, 70, 26], style: 'WARNING' },
+    timer:   { ms: [40, 80, 40, 80, 120], style: 'HEAVY' },
+    tick:    { ms: 5,  style: 'SELECTION' }
+  };
+
+  function nativeHaptics() {
+    const C = global.Capacitor;
+    if (!C || typeof C.isNativePlatform !== 'function' || !C.isNativePlatform()) return null;
+    return (C.Plugins && C.Plugins.Haptics) || null;
+  }
+
+  function haptic(kind) {
     if (profile().haptics === false) return;
-    if (navigator.vibrate) {
-      try { navigator.vibrate(ms || 8); } catch (e) { /* ignore */ }
+    const key = typeof kind === 'string' && HAPTIC[kind] ? kind : 'tap';
+    const spec = HAPTIC[key];
+    const H = nativeHaptics();
+    if (H) {
+      try {
+        if (spec.style === 'SELECTION' && H.selectionStart) {
+          H.selectionStart();
+          setTimeout(() => { try { H.selectionEnd && H.selectionEnd(); } catch (e) { /* ignore */ } }, 14);
+        } else if (spec.style === 'SUCCESS' && H.notification) {
+          H.notification({ type: 'SUCCESS' });
+        } else if (spec.style === 'WARNING' && H.notification) {
+          H.notification({ type: 'WARNING' });
+        } else if (H.impact) {
+          H.impact({ style: spec.style });
+        }
+        return;
+      } catch (e) { /* fall through to the web API */ }
     }
-}
+    const pattern = typeof kind === 'number' ? kind : spec.ms;
+    if (navigator.vibrate) {
+      try { navigator.vibrate(pattern); } catch (e) { /* ignore */ }
+    }
+  }
+
+  /* One call for the pair: what you feel and what you hear. */
+  function feedback(kind) {
+    const key = typeof kind === 'string' ? kind : 'tap';
+    haptic(key);
+    sound(key);
+  }
 
   /* --- install prompt: only offered when the browser actually offers it ---- */
   let deferredInstall = null;
@@ -178,33 +229,48 @@
       if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       return this.ctx;
     },
-    tone(freq, dur, type, gain, slide) {
+    tone(freq, dur, type, gain, slide, delay) {
       const ctx = this.ready();
       if (!ctx) return;
       const osc = ctx.createOscillator();
       const amp = ctx.createGain();
-      const now = ctx.currentTime;
+      const at = ctx.currentTime + (delay || 0);
       osc.type = type || 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-      if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(60, slide), now + dur);
-      amp.gain.setValueAtTime(0.0001, now);
-      amp.gain.exponentialRampToValueAtTime(gain || 0.045, now + 0.012);
-      amp.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.frequency.setValueAtTime(freq, at);
+      if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(60, slide), at + dur);
+      amp.gain.setValueAtTime(0.0001, at);
+      amp.gain.exponentialRampToValueAtTime(gain || 0.045, at + 0.012);
+      amp.gain.exponentialRampToValueAtTime(0.0001, at + dur);
       osc.connect(amp).connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + dur + 0.02);
+      osc.start(at);
+      osc.stop(at + dur + 0.02);
+    },
+    /* a short arpeggio, used for confirmations */
+    run(notes) {
+      const ctx = this.ready();
+      if (!ctx) return;
+      notes.forEach((n) => this.tone(n.f, n.d, n.t || 'sine', n.g || 0.04, n.slide, n.at || 0));
     }
   };
 
   function sound(kind) {
     if (profile().sound === false) return;
     switch (kind) {
-      case 'tick':   SOUND.tone(760, 0.05, 'sine', 0.022); break;
-      case 'pop':    SOUND.tone(420, 0.12, 'triangle', 0.05, 720); break;
-      case 'page':   SOUND.tone(300, 0.14, 'sine', 0.03, 460); break;
-      case 'mood':   SOUND.tone(560, 0.10, 'sine', 0.035, 660); break;
-      case 'period': SOUND.tone(392, 0.20, 'sine', 0.05, 588); break;
-      case 'undo':   SOUND.tone(320, 0.12, 'sine', 0.03); break;
+      case 'tap':      SOUND.tone(880, 0.035, 'square', 0.012); break;
+      case 'tick':     SOUND.tone(760, 0.045, 'sine', 0.018); break;
+      case 'pop':      SOUND.tone(420, 0.12, 'triangle', 0.05, 720); break;
+      case 'toggle':   SOUND.tone(520, 0.07, 'triangle', 0.03, 620); break;
+      case 'select':   SOUND.tone(660, 0.05, 'sine', 0.022, 740); break;
+      case 'open':     SOUND.tone(320, 0.13, 'sine', 0.03, 470); break;
+      case 'close':    SOUND.tone(430, 0.11, 'sine', 0.026, 300); break;
+      case 'page':     SOUND.tone(300, 0.14, 'sine', 0.03, 460); break;
+      case 'mood':     SOUND.tone(560, 0.10, 'sine', 0.035, 660); break;
+      case 'period':   SOUND.tone(392, 0.20, 'sine', 0.05, 588); break;
+      case 'save':     SOUND.run([{ f: 523, d: 0.09 }, { f: 659, d: 0.10, at: 0.075 }, { f: 784, d: 0.14, at: 0.16 }]); break;
+      case 'success':  SOUND.run([{ f: 523, d: 0.09 }, { f: 659, d: 0.09, at: 0.08 }, { f: 784, d: 0.09, at: 0.16 }, { f: 1046, d: 0.20, at: 0.24 }]); break;
+      case 'warn':     SOUND.tone(220, 0.26, 'triangle', 0.045, 180); break;
+      case 'timer':    SOUND.run([{ f: 660, d: 0.16, g: 0.05 }, { f: 990, d: 0.18, at: 0.02, g: 0.04 }, { f: 660, d: 0.16, at: 0.30, g: 0.05 }, { f: 990, d: 0.30, at: 0.32, g: 0.04 }]); break;
+      case 'undo':     SOUND.tone(320, 0.12, 'sine', 0.03); break;
       default: break;
     }
   }
@@ -399,15 +465,31 @@
   function renderFaces() {
     if (!els.moodFaces) return;
     els.moodFaces.innerHTML = [5, 4, 3, 2, 1].map((v) =>
-      `<button class="face" data-mood="${v}" aria-label="${MOODS[v].label}">${faceSVG(v, 22)}</button>`
+      `<button class="face" data-mood="${v}" aria-label="${MOODS[v].label}" aria-pressed="false">
+        <span class="face-emoji" aria-hidden="true">${MOODS[v].emoji}</span>
+        ${faceSVG(v, 22)}
+      </button>`
     ).join('');
+  }
+
+  /* the little celebration when a mood is picked: the face bounces and the
+     emoji floats up and fades */
+  function moodBurst(value) {
+    if (!els.moodFaces) return;
+    const btn = els.moodFaces.querySelector(`.face[data-mood="${value}"]`);
+    if (!btn) return;
+    btn.classList.remove('is-pop', 'is-burst');
+    void btn.offsetWidth;                       // restart the keyframes
+    btn.classList.add('is-pop', 'is-burst');
+    global.setTimeout(() => btn.classList.remove('is-pop', 'is-burst'), 760);
   }
 
   function renderMoodPreview(value) {
     const box = $('#moodPreview');
     if (!box) return;
     const v = value || 3;
-    box.innerHTML = faceSVG(v, 52, value ? 'mf-live' : 'mf-ghost') +
+    box.innerHTML = faceSVG(v, 44, value ? 'mf-live' : 'mf-ghost') +
+      `<span class="preview-emoji" aria-hidden="true">${value ? MOODS[v].emoji : '🫥'}</span>` +
       `<span class="mood-preview-label">${value ? MOODS[v].label : 'No mood yet'}</span>`;
   }
 
@@ -423,7 +505,9 @@
     els.moodTrack.setAttribute('aria-valuetext', v ? MOODS[shown].label : 'No mood logged');
     els.moodLabel.textContent = v ? `Mood · ${MOODS[v].label}` : 'Mood Log';
     $$('.face', els.moodFaces).forEach((b) => {
-      b.classList.toggle('is-on', Number(b.dataset.mood) === v);
+      const on = Number(b.dataset.mood) === v;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
     });
     renderMoodPreview(v);
   }
@@ -434,8 +518,7 @@
     const value = C.clamp(1 + Math.round(ratio * 4), 1, 5);
     if (moodValue(view.selected) !== value) {
       S.setMood(view.selected, value);
-      haptic(6);
-      sound('mood');
+      feedback('mood');
       renderMood();
       renderCalendar();
       renderWeekStrip();
@@ -471,8 +554,7 @@
       e.preventDefault();
       S.setMood(view.selected, next);
       renderMood();
-      haptic(5);
-      sound('mood');
+      feedback('mood');
     });
 
     els.moodFaces.addEventListener('click', (e) => {
@@ -482,8 +564,8 @@
       S.setMood(view.selected, moodValue(view.selected) === value ? null : value);
       renderMood();
       renderWeekStrip();
-      haptic(6);
-      sound('mood');
+      feedback('mood');
+      moodBurst(value);
     });
   }
 
@@ -809,6 +891,9 @@
     $('#swMotion').setAttribute('aria-checked', String(!!p.reduceMotion));
     $('#setCycleLen').value = p.cycleLength || '';
     $('#setPeriodLen').value = p.periodLength || '';
+    const clock = $('#setReminderTime');
+    if (clock) clock.value = `${pad(reminderClock().hour)}:${pad(reminderClock().minute)}`;
+    renderReminderPlan();
   }
 
   /* =========================================================
@@ -866,6 +951,7 @@
     els.scrim.classList.add('is-open');
     requestAnimationFrame(() => els.sheet.classList.add('is-open'));
     document.body.style.overflow = 'hidden';
+    feedback('open');
 
     // focus handling: the app behind the sheet is inert while it is open
     view.lastFocus = document.activeElement;
@@ -876,6 +962,7 @@
   }
 
   function closeSheet() {
+    if (els.sheet.classList.contains('is-open')) feedback('close');
     els.sheet.classList.remove('is-open');
     els.scrim.classList.remove('is-open');
     document.body.style.overflow = '';
@@ -928,7 +1015,7 @@
 
     $('#moodRow').innerHTML = [5, 4, 3, 2, 1].map((v) => `
       <button class="chip ${d.mood === v ? 'is-on' : ''}" data-sheet-mood="${v}">
-        ${faceSVG(v, 17)}${MOODS[v].label}
+        ${faceSVG(v, 17)}<span class="chip-emoji" aria-hidden="true">${MOODS[v].emoji}</span>${MOODS[v].label}
       </button>`).join('');
   }
 
@@ -999,8 +1086,8 @@
     });
     closeSheet();
     renderAll();
-    haptic(12);
-    sound('pop');
+    refreshReminderSchedule();
+    feedback('save');
     toast('Saved to your day');
   }
 
@@ -1045,7 +1132,7 @@
       view.sheetDraft.flow = view.sheetDraft.flow === key ? null : key;
       updateCareHint();
       renderSheetChips();
-      haptic(5);
+      feedback('select');
     });
 
     $('#symptomRow').addEventListener('click', (e) => {
@@ -1057,8 +1144,7 @@
       if (i >= 0) list.splice(i, 1); else list.push(key);
       renderSheetChips();
       updateCareHint();
-      haptic(5);
-      sound('tick');
+      feedback('select');
     });
 
     $('#moodRow').addEventListener('click', (e) => {
@@ -1068,8 +1154,7 @@
       view.sheetDraft.mood = view.sheetDraft.mood === v ? null : v;
       renderSheetChips();
       renderMoodPreview(view.sheetDraft.mood);
-      haptic(5);
-      sound('mood');
+      feedback('mood');
     });
 
     $('#sheetNote').addEventListener('input', (e) => { view.sheetDraft.note = e.target.value; });
@@ -1080,7 +1165,7 @@
         const d = view.sheetDraft;
         d.water = C.clamp(d.water + Number(step.dataset.water), 0, 12);
         renderSheetWellness();
-        haptic(4);
+        feedback('tap');
         return;
       }
       const energy = e.target.closest('[data-energy]');
@@ -1108,9 +1193,9 @@
       if (act === 'start-period') {
         S.startPeriod(date);
         renderAll();
+        refreshReminderSchedule();
         renderSheetPeriod(S.periodAt(date, st.avgPeriod));
-        haptic([12, 40, 18]);
-        sound('period');
+        haptic('save'); sound('period');
         toast('Period start recorded', {
           action: 'Undo',
           onAction: () => { S.update((s) => { s.periods = s.periods.filter((p) => p.start !== date); }); renderAll(); closeSheet(); }
@@ -1118,17 +1203,17 @@
       } else if (act === 'end-period') {
         S.endPeriod(date);
         renderAll();
+        refreshReminderSchedule();
         renderSheetPeriod(S.periodAt(date, st.avgPeriod));
-        haptic(12);
-        sound('pop');
+        feedback('save');
         toast('Period end recorded');
       } else if (act === 'remove-period') {
         const snapshot = JSON.parse(JSON.stringify(S.get().periods));
         S.removePeriodFor(date);
         renderAll();
+        refreshReminderSchedule();
         renderSheetPeriod(S.periodAt(date, st.avgPeriod));
-        haptic(8);
-        sound('undo');
+        haptic('close'); sound('undo');
         toast('Period removed', {
           action: 'Undo',
           onAction: () => { S.update((s) => { s.periods = snapshot; }); renderAll(); closeSheet(); }
@@ -1192,7 +1277,9 @@
         }
         if (act === 'toggle-fertile') {
           S.update((s) => { s.profile.fertileWindow = !(s.profile.fertileWindow !== false); });
-          renderAll(); return;
+          renderAll();
+          feedback('toggle');
+          return;
         }
         if (act === 'toggle-notify') {
           const next = !profile().notifications;
@@ -1204,23 +1291,29 @@
             scheduleNativeDaily(false);
           }
           renderSettings();
+          renderReminderPlan();
+          feedback('toggle');
           toast(next ? 'Reminders on — previews stay discreet' : 'Reminders off');
           return;
         }
         if (act === 'toggle-motion') {
           S.update((s) => { s.profile.reduceMotion = !s.profile.reduceMotion; });
-          renderSettings(); return;
+          renderSettings();
+          feedback('toggle');
+          return;
         }
         if (act === 'toggle-sound') {
           S.update((s) => { s.profile.sound = s.profile.sound === false; });
-          if (profile().sound !== false) sound('tick');
+          if (profile().sound !== false) sound('toggle');
+          haptic('toggle');
           renderSettings();
           toast(profile().sound === false ? 'Sound off' : 'Sound on — soft cues only');
           return;
         }
         if (act === 'toggle-haptics') {
           S.update((s) => { s.profile.haptics = s.profile.haptics === false; });
-          if (profile().haptics !== false) haptic(14);
+          haptic('save');
+          sound('toggle');
           renderSettings();
           toast(profile().haptics === false ? 'Haptics off' : 'Haptics on');
           return;
@@ -1229,11 +1322,22 @@
         if (act === 'install-app') { promptInstall(); return; }
         if (act === 'open-care') { openCare(e.target.closest('[data-care-kind]')?.dataset.careKind); return; }
         if (act === 'close-care') { closeCare(); return; }
+        if (act === 'open-timer') { openTimer(); return; }
+        if (act === 'care-timer') { closeCare(); openTimer(); return; }
+        if (act === 'close-timer') { closeTimer(); return; }
+        if (act === 'timer-start') {
+          if (timer.paused && timer.remaining > 0) timerResume();
+          else timerStart(timer.minutes);
+          return;
+        }
+        if (act === 'timer-pause') { timerPause(); return; }
+        if (act === 'timer-stop') { timerReset(); return; }
         if (act === 'delete-data') { confirmDelete(); return; }
         if (act === 'load-demo') {
           S.seedExample(23);
           view.selected = C.ymd(new Date());
           renderAll();
+          refreshReminderSchedule();
           toast('Example data loaded — clear it any time');
           return;
         }
@@ -1257,6 +1361,8 @@
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        const timerSheet = $('#timer');
+        if (timerSheet && timerSheet.classList.contains('is-open')) { closeTimer(); return; }
         if (els.sheet.classList.contains('is-open')) closeSheet();
       }
     });
@@ -1273,6 +1379,21 @@
     };
     cycleLen.addEventListener('change', commit);
     periodLen.addEventListener('change', commit);
+
+    const reminderTime = $('#setReminderTime');
+    if (reminderTime) {
+      reminderTime.addEventListener('change', () => {
+        const [h, m] = (reminderTime.value || '20:00').split(':').map(Number);
+        S.update((st) => {
+          st.profile.reminderHour = C.clamp(Number.isFinite(h) ? h : 20, 0, 23);
+          st.profile.reminderMinute = C.clamp(Number.isFinite(m) ? m : 0, 0, 59);
+        });
+        refreshReminderSchedule();
+        renderSettings();
+        feedback('save');
+        toast(`Reminders will arrive at ${clockLabel()}`);
+      });
+    }
 
     // swipe between calendar months
     let touchX = null, touchY = null;
@@ -1300,7 +1421,7 @@
       grid.classList.add(dir > 0 ? 'is-fwd' : 'is-back');
     }
     renderCalendar();
-    haptic(6);
+    feedback('select');
   }
 
   function syncView() {
@@ -1415,8 +1536,7 @@
     if (appEl) appEl.setAttribute('inert', '');
     requestAnimationFrame(() => el.classList.add('is-open'));
     document.body.style.overflow = 'hidden';
-    haptic(6);
-    sound('page');
+    feedback('open');
     const close = el.querySelector('.sheet-close');
     if (close) close.focus({ preventScroll: true });
   }
@@ -1424,6 +1544,8 @@
   /* One entry point for a system back press: the topmost layer closes first,
      then navigation, then the app itself. Returns true when something closed. */
   function closeTopLayer() {
+    const timerSheet = $('#timer');
+    if (timerSheet && !timerSheet.hidden && timerSheet.classList.contains('is-open')) { closeTimer(); return true; }
     const care = $('#care');
     if (care && !care.hidden && care.classList.contains('is-open')) { closeCare(); return true; }
     if (els.sheet && els.sheet.classList.contains('is-open')) { closeSheet(); return true; }
@@ -1433,6 +1555,7 @@
   function closeCare() {
     const el = $('#care');
     if (!el) return;
+    if (el.classList.contains('is-open')) feedback('close');
     el.classList.remove('is-open');
     const appEl = document.getElementById('app');
     if (appEl) appEl.removeAttribute('inert');
@@ -1455,6 +1578,306 @@
         ? 'Heavy flow? There are practical steps and warning signs worth knowing.'
         : 'Cramps today — a few comfort measures and the signs that mean get help.';
     }
+  }
+
+  /* =========================================================
+     COMFORT TIMER
+     A small, honest countdown for the things that help: a heat pad,
+     breathing, or lying down for a few minutes. It keeps running when
+     you switch tabs, survives a reload, and rings through the OS
+     notification so a locked screen still tells you.
+     ========================================================= */
+  const TIMER_KEY = 'flowra.timer.v1';
+  const TIMER_NOTE_ID = 3001;
+  const TIMER_PRESETS = [5, 10, 15, 20];
+
+  const timer = {
+    endsAt: 0,
+    totalMs: 0,
+    remaining: 0,
+    minutes: 5,
+    running: false,
+    paused: false,
+    done: false,
+    handle: null,
+    lastWholeMinute: -1
+  };
+
+  function timerEls() {
+    return {
+      sheet: $('#timer'),
+      clock: $('#timerClock'),
+      state: $('#timerState'),
+      arc: $('#timerArc'),
+      start: $('#timerStart'),
+      pause: $('#timerPause'),
+      stop: $('#timerStop'),
+      presets: $('#timerPresets'),
+      pill: $('#timerPill'),
+      pillClock: $('#timerPillClock'),
+      pillState: $('#timerPillState'),
+      badge: $('#timerBadge')
+    };
+  }
+
+  const timerFmt = (ms) => {
+    const total = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(total / 60);
+    const sec = total % 60;
+    return `${pad(m)}:${pad(sec)}`;
+  };
+
+  function timerSave() {
+    try {
+      global.localStorage.setItem(TIMER_KEY, JSON.stringify({
+        endsAt: timer.endsAt,
+        totalMs: timer.totalMs,
+        remaining: timer.remaining,
+        minutes: timer.minutes,
+        running: timer.running,
+        paused: timer.paused
+      }));
+    } catch (e) { /* storage blocked — the timer still works this session */ }
+  }
+
+  function timerLoad() {
+    let saved = null;
+    try { saved = JSON.parse(global.localStorage.getItem(TIMER_KEY) || 'null'); } catch (e) { saved = null; }
+    if (!saved || typeof saved !== 'object') return;
+    timer.minutes = TIMER_PRESETS.includes(saved.minutes) ? saved.minutes : 5;
+    timer.totalMs = Number(saved.totalMs) || timer.minutes * 60000;
+    if (saved.running && saved.endsAt > Date.now()) {
+      timer.endsAt = saved.endsAt;
+      timer.remaining = timer.endsAt - Date.now();
+      timer.running = true;
+      timer.paused = false;
+      timerStartClock();
+    } else if (saved.remaining > 0 && saved.paused) {
+      timer.remaining = saved.remaining;
+      timer.paused = true;
+      timer.running = false;
+    }
+  }
+
+  function timerScheduleNote(when) {
+    const LN = nativeNotifications();
+    if (!LN || profile().notifications !== true) return;
+    try {
+      const cancel = LN.cancel({ notifications: [{ id: TIMER_NOTE_ID }] });
+      if (cancel && cancel.then) cancel.catch(() => {});
+      if (!when) return;
+      const at = new Date(when);
+      if (at.getTime() <= Date.now() + 1000) return;
+      const scheduled = LN.schedule({
+        notifications: [{
+          id: TIMER_NOTE_ID,
+          title: 'Flowra',
+          body: 'Your timer just finished. Take your time.',
+          smallIcon: 'ic_stat_flowra',
+          iconColor: '#EA0A6D',
+          schedule: { at, allowWhileIdle: true }
+        }]
+      });
+      if (scheduled && scheduled.then) scheduled.catch(() => {});
+    } catch (e) { /* ignore */ }
+  }
+
+  function timerStartClock() {
+    if (timer.handle) clearInterval(timer.handle);
+    timer.handle = global.setInterval(timerStep, 500);
+  }
+
+  function timerStopClock() {
+    if (timer.handle) { clearInterval(timer.handle); timer.handle = null; }
+  }
+
+  function timerStep() {
+    if (!timer.running) return;
+    timer.remaining = timer.endsAt - Date.now();
+    if (timer.remaining <= 0) { timerFinish(); return; }
+    const wholeMinutes = Math.floor(timer.remaining / 60000);
+    if (wholeMinutes !== timer.lastWholeMinute && wholeMinutes > 0) {
+      timer.lastWholeMinute = wholeMinutes;
+      if (wholeMinutes <= 3) feedback('tick');
+    }
+    timerRender();
+  }
+
+  function timerFinish() {
+    timer.running = false;
+    timer.paused = false;
+    timer.remaining = 0;
+    timer.done = true;
+    timer.lastWholeMinute = -1;
+    timerStopClock();
+    timerSave();
+    timerRender();
+    feedback('timer');
+    sound('timer');
+    toast('Timer done — take your time', { duration: 5000 });
+    if (navigator.vibrate) { try { navigator.vibrate([40, 80, 40, 80, 120]); } catch (e) { /* ignore */ } }
+  }
+
+  function timerStart(minutes) {
+    const mins = TIMER_PRESETS.includes(Number(minutes)) ? Number(minutes) : timer.minutes;
+    timer.minutes = mins;
+    timer.totalMs = mins * 60000;
+    timer.endsAt = Date.now() + timer.totalMs;
+    timer.remaining = timer.totalMs;
+    timer.running = true;
+    timer.paused = false;
+    timer.done = false;
+    timer.lastWholeMinute = -1;
+    timerStartClock();
+    timerScheduleNote(timer.endsAt);
+    timerSave();
+    timerRender();
+    feedback('open');
+    toast(`${mins}-minute timer started`);
+  }
+
+  function timerPause() {
+    if (!timer.running) return;
+    timer.remaining = Math.max(0, timer.endsAt - Date.now());
+    timer.running = false;
+    timer.paused = true;
+    timerStopClock();
+    timerScheduleNote(null);
+    timerSave();
+    timerRender();
+    feedback('toggle');
+  }
+
+  function timerResume() {
+    if (!timer.remaining) return;
+    timer.endsAt = Date.now() + timer.remaining;
+    timer.running = true;
+    timer.paused = false;
+    timerStartClock();
+    timerScheduleNote(timer.endsAt);
+    timerSave();
+    timerRender();
+    feedback('open');
+  }
+
+  function timerReset(quiet) {
+    timer.running = false;
+    timer.paused = false;
+    timer.remaining = 0;
+    timer.done = false;
+    timer.endsAt = 0;
+    timer.totalMs = timer.minutes * 60000;
+    timerStopClock();
+    timerScheduleNote(null);
+    timerSave();
+    timerRender();
+    if (!quiet) feedback('close');
+  }
+
+  function timerRender() {
+    const t = timerEls();
+    const idle = !timer.running && !timer.paused;
+    const remaining = timer.running ? Math.max(0, timer.endsAt - Date.now()) : timer.remaining;
+    const total = timer.totalMs || timer.minutes * 60000;
+    const left = idle ? total : remaining;
+
+    if (t.clock) t.clock.textContent = timerFmt(left);
+    if (t.state) {
+      t.state.textContent = timer.running ? 'Running — breathe'
+        : timer.paused ? 'Paused'
+        : timer.done ? 'Done — well done'
+        : 'Ready when you are';
+    }
+    if (t.arc) {
+      const circumference = 2 * Math.PI * 94;
+      const progress = total ? C.clamp(left / total, 0, 1) : 1;
+      t.arc.style.strokeDasharray = `${circumference}`;
+      t.arc.style.strokeDashoffset = `${circumference * (1 - progress)}`;
+    }
+    if (t.start) {
+      t.start.textContent = timer.paused ? 'Resume' : 'Start';
+      t.start.hidden = timer.running;
+    }
+    if (t.pause) t.pause.hidden = !timer.running;
+    if (t.stop) t.stop.hidden = idle && !timer.remaining;
+    if (t.presets) {
+      $$('.chip', t.presets).forEach((b) => {
+        b.classList.toggle('is-on', Number(b.dataset.timerMin) === timer.minutes);
+        b.disabled = timer.running;
+      });
+    }
+
+    const active = timer.running || timer.paused;
+    if (t.pill) {
+      t.pill.hidden = !active;
+      if (active) {
+        if (t.pillClock) t.pillClock.textContent = timerFmt(remaining);
+        if (t.pillState) t.pillState.textContent = timer.paused ? 'paused' : 'running';
+        t.pill.classList.toggle('is-paused', !!timer.paused);
+      }
+    }
+    if (t.badge) t.badge.hidden = !active;
+    try {
+      document.title = active ? `${timerFmt(remaining)} · Flowra` : 'Flowra — cycle tracking, calmly';
+    } catch (e) { /* ignore */ }
+  }
+
+  function openTimer() {
+    const t = timerEls();
+    if (!t.sheet) return;
+    if (view.lastFocus == null) view.lastFocus = document.activeElement;
+    t.sheet.hidden = false;
+    const appEl = $('#app');
+    if (appEl) appEl.setAttribute('inert', '');
+    requestAnimationFrame(() => t.sheet.classList.add('is-open'));
+    document.body.style.overflow = 'hidden';
+    timerRender();
+    feedback('open');
+    const close = t.sheet.querySelector('.sheet-close');
+    if (close && close.focus) { try { close.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+
+  function closeTimer() {
+    const t = timerEls();
+    if (!t.sheet) return;
+    t.sheet.classList.remove('is-open');
+    const appEl = $('#app');
+    if (appEl) appEl.removeAttribute('inert');
+    document.body.style.overflow = '';
+    if (view.lastFocus && document.contains(view.lastFocus)) {
+      try { view.lastFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    }
+    view.lastFocus = null;
+    if (timerCloseTimer) clearTimeout(timerCloseTimer);
+    timerCloseTimer = global.setTimeout(() => { t.sheet.hidden = true; timerCloseTimer = null; }, 300);
+    feedback('close');
+  }
+
+  let timerCloseTimer = null;
+
+  function bindTimer() {
+    const presets = $('#timerPresets');
+    if (presets) {
+      presets.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-timer-min]');
+        if (!b || timer.running) return;
+        timer.minutes = Number(b.dataset.timerMin) || 5;
+        timer.totalMs = timer.minutes * 60000;
+        timer.remaining = 0;
+        timer.paused = false;
+        timerRender();
+        feedback('select');
+      });
+    }
+    timerLoad();
+    timerRender();
+    // keep the clock honest after a background pause
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && timer.running) {
+        timer.remaining = timer.endsAt - Date.now();
+        if (timer.remaining <= 0) timerFinish(); else timerRender();
+      }
+    });
   }
 
   /* =========================================================
@@ -1513,29 +1936,139 @@
     }
   }
 
-  /* A real scheduled reminder for the native shell: a daily evening nudge that
-     fires whether or not the app is open. The browser build keeps its in-page
-     scheduler instead. */
+  /* ---- when reminders should arrive ---------------------------------- */
+  const NOTE_DAILY_ID = 1001;
+  const NOTE_CYCLE_BASE = 2000;          // 2000..2011 = upcoming-date nudges
+  const NOTE_CYCLE_SLOTS = 12;
+
+  function reminderClock() {
+    const h = Number(profile().reminderHour);
+    const m = Number(profile().reminderMinute);
+    return {
+      hour: Number.isFinite(h) ? C.clamp(Math.round(h), 0, 23) : 20,
+      minute: Number.isFinite(m) ? C.clamp(Math.round(m), 0, 59) : 0
+    };
+  }
+
+  const clockLabel = () => {
+    const { hour, minute } = reminderClock();
+    const d = new Date(2000, 0, 1, hour, minute, 0);
+    return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  };
+
+  /* The dates worth a nudge: the evening before, and the morning of, the next
+     three estimated cycle starts. Estimates only — never a promise, and the copy
+     never names what it is (a lock screen should stay boring). */
+  function upcomingReminders(count) {
+    const today = C.ymd(new Date());
+    const info = infoFor(today);
+    const out = [];
+    if (!info.hasData || !info.nextPeriodStart) return out;
+    const step = info.cycleLength || info.avgCycle || 28;
+    let start = info.nextPeriodStart;
+    for (let i = 0; i < (count || 3) && start; i++) {
+      const before = C.addDays(start, -1);
+      if (before && before >= today) {
+        out.push({ kind: 'soon', date: before, body: 'Tomorrow is the day you usually note. Log it when it starts.' });
+      }
+      if (start >= today) {
+        out.push({ kind: 'day', date: start, body: 'A quiet two minutes: note how today feels.' });
+      }
+      start = C.addDays(start, step);
+    }
+    return out;
+  }
+
+  function cancelNative(ids) {
+    const LN = nativeNotifications();
+    if (!LN) return;
+    try {
+      const done = LN.cancel({ notifications: ids.map((id) => ({ id })) });
+      if (done && done.then) done.catch(() => {});
+    } catch (e) { /* ignore */ }
+  }
+
+  function scheduleNative(notes) {
+    const LN = nativeNotifications();
+    if (!LN || !notes.length) return;
+    try {
+      const done = LN.schedule({ notifications: notes });
+      if (done && done.then) done.catch(() => {});
+    } catch (e) { /* ignore */ }
+  }
+
+  /* A real scheduled reminder for the native shell: a daily nudge at the time you
+     chose, plus one for each upcoming date. These fire whether or not the app is
+     open. The browser build keeps its in-page scheduler instead. */
   function scheduleNativeDaily(on) {
     const LN = nativeNotifications();
     if (!LN) return;
-    const id = 1001;
-    try {
-      const cancel = LN.cancel({ notifications: [{ id }] });
-      if (cancel && cancel.then) cancel.catch(() => {});
-      if (!on) return;
-      const scheduled = LN.schedule({
-        notifications: [{
-          id,
-          title: 'Flowra',
-          body: 'Two quiet minutes to note how today felt.',
-          smallIcon: 'ic_stat_flowra',
-          iconColor: '#EA0A6D',
-          schedule: { on: { hour: 20, minute: 0 }, allowWhileIdle: true }
-        }]
+    const { hour, minute } = reminderClock();
+    cancelNative([NOTE_DAILY_ID]);
+    if (!on || profile().notifications !== true) { scheduleNativeReminders(false); return; }
+    scheduleNative([{
+      id: NOTE_DAILY_ID,
+      title: 'Flowra',
+      body: 'Two quiet minutes to note how today felt.',
+      smallIcon: 'ic_stat_flowra',
+      iconColor: '#EA0A6D',
+      schedule: { on: { hour, minute }, allowWhileIdle: true }
+    }]);
+    scheduleNativeReminders(true);
+  }
+
+  /* Upcoming-date nudges, rescheduled whenever the predictions change. */
+  function scheduleNativeReminders(on) {
+    const LN = nativeNotifications();
+    if (!LN) return;
+    const ids = [];
+    for (let i = 0; i < NOTE_CYCLE_SLOTS; i++) ids.push(NOTE_CYCLE_BASE + i);
+    cancelNative(ids);
+    if (!on || profile().notifications !== true) return;
+
+    const { hour, minute } = reminderClock();
+    const now = Date.now();
+    const notes = [];
+    upcomingReminders(3).forEach((r, i) => {
+      const parts = r.date.split('-').map(Number);
+      const at = new Date(parts[0], parts[1] - 1, parts[2], hour, minute, 0);
+      if (at.getTime() < now + 60000) return;
+      notes.push({
+        id: NOTE_CYCLE_BASE + i,
+        title: 'Flowra',
+        body: r.body,
+        smallIcon: 'ic_stat_flowra',
+        iconColor: '#EA0A6D',
+        schedule: { at, allowWhileIdle: true }
       });
-      if (scheduled && scheduled.then) scheduled.catch(() => {});
-    } catch (e) { /* ignore */ }
+    });
+    scheduleNative(notes);
+    renderReminderPlan();
+  }
+
+  /* Everything that can change a prediction calls this. */
+  function refreshReminderSchedule() {
+    if (nativeNotifications()) { scheduleNativeDaily(profile().notifications === true); return; }
+    renderReminderPlan();
+  }
+
+  function renderReminderPlan() {
+    const plan = $('#notifyPlan');
+    if (!plan) return;
+    const when = clockLabel();
+    const next = upcomingReminders(3).filter((r) => r.date >= C.ymd(new Date()));
+    if (!profile().notifications) {
+      plan.textContent = 'Off. Turn reminders on and Flowra nudges you the evening before, and on the estimated day.';
+      return;
+    }
+    if (!next.length) {
+      plan.textContent = `A quiet note at ${when} if today is still empty. Log one period and the upcoming dates appear here.`;
+      return;
+    }
+    const first = next[0];
+    const day = C.parseISO(first.date);
+    const pretty = day ? day.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : first.date;
+    plan.textContent = `Next: ${pretty} at ${when} · ${Math.min(next.length, 6)} nudges scheduled. Nothing in the preview says what it is.`;
   }
 
   function notifySupported() {
@@ -1644,7 +2177,7 @@
     if (info.hasData && info.isLate && !reminderDone(today, 'late')) {
       return { kind: 'late', title: 'Flowra', body: 'Your usual pattern is running late. Nothing to do — just note it when it arrives.' };
     }
-    if (!logged && hour >= 20 && !reminderDone(today, 'daily')) {
+    if (!logged && hour >= reminderClock().hour && !reminderDone(today, 'daily')) {
       return { kind: 'daily', title: 'Flowra', body: 'Two quiet minutes to note how today felt.' };
     }
     return null;
@@ -1669,6 +2202,7 @@
 
   function startReminders() {
     checkReminders();
+    refreshReminderSchedule();
     global.setInterval(checkReminders, 5 * 60 * 1000);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') checkReminders();
@@ -1695,7 +2229,9 @@
   global.FlowraUI = {
     init, renderAll, syncView, openSheet, closeSheet, toast,
     view, MOODS, FLOW, SYMPTOMS, renderRing, renderCalendar,
-    openCare, closeCare, closeTopLayer, sound, haptic, renderFaces, renderMoodPreview, renderMood,
-    pushNotification, renderNotifyStatus, refreshNativePermission, scheduleNativeDaily
+    openCare, closeCare, closeTopLayer, sound, haptic, feedback, renderFaces, renderMoodPreview, renderMood,
+    openTimer, closeTimer, bindTimer, timerStart, timerPause, timerReset, timerRender, timer,
+    pushNotification, renderNotifyStatus, refreshNativePermission, scheduleNativeDaily,
+    scheduleNativeReminders, refreshReminderSchedule, renderReminderPlan, reminderClock, upcomingReminders
   };
 })(typeof window !== 'undefined' ? window : globalThis);

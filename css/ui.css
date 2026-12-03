@@ -1302,3 +1302,126 @@
 .care-flags ul { margin: 8px 0 0; padding-left: 16px; display: grid; gap: 6px; }
 .care-flags li { font-size: 11.5px; line-height: 1.45; color: #7A4438; }
 .care-note { font-size: 10.5px; line-height: 1.55; color: var(--text-3); }
+
+/* ============================================================
+   COMFORT TIMER
+   A neumorphic countdown: heat pad, breathing, a few quiet minutes.
+   ============================================================ */
+.head-actions { display: flex; align-items: center; gap: 8px; }
+.icon-btn-round { position: relative; }
+.head-badge {
+  position: absolute; top: 6px; right: 6px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--hotpink);
+  box-shadow: 0 0 0 2px var(--bg);
+  animation: badgePulse 1.8s var(--e-out) infinite;
+}
+@keyframes badgePulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%      { transform: scale(1.35); opacity: .65; }
+}
+
+.timer-sheet { max-height: 92dvh; }
+.timer-body {
+  display: grid; gap: 16px; justify-items: center;
+  padding: 4px 22px max(18px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+
+.timer-ring { position: relative; width: min(62vw, 232px); aspect-ratio: 1 / 1; display: grid; place-items: center; }
+.timer-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.timer-ring .t-track {
+  fill: none; stroke: var(--sunken-deep, rgba(52, 54, 56, .10));
+  stroke-width: 12; stroke-linecap: round;
+}
+.timer-ring .t-arc {
+  fill: none; stroke: var(--hotpink);
+  stroke-width: 12; stroke-linecap: round;
+  transition: stroke-dashoffset 500ms linear;
+}
+.timer-center { display: grid; gap: 2px; justify-items: center; z-index: 1; }
+.timer-clock {
+  font-size: clamp(34px, 11vw, 44px);
+  font-weight: 700; letter-spacing: -.04em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.timer-state { font-size: 11.5px; color: var(--text-3); letter-spacing: .02em; }
+
+.timer-presets { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.timer-presets .chip:disabled { opacity: .45; }
+.timer-actions { display: grid; grid-auto-flow: column; gap: 10px; width: 100%; align-items: center; }
+.timer-actions .btn-quiet { justify-self: end; }
+
+.timer-pill {
+  position: fixed;
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 78px);
+  z-index: 29;
+  display: flex; align-items: center; gap: 8px;
+  height: 40px; padding: 0 16px;
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: var(--el-raised-sm), 0 18px 30px -22px rgba(52, 54, 56, .6);
+  font-size: 13px; font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  animation: pillIn 300ms var(--e-out);
+}
+.timer-pill .t-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--hotpink);
+  animation: badgePulse 1.6s var(--e-out) infinite;
+}
+.timer-pill .t-state { font-size: 10.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: .12em; }
+.timer-pill.is-paused { opacity: .78; }
+.timer-pill.is-paused .t-dot { animation: none; background: var(--text-3); }
+@keyframes pillIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+@media (min-width: 900px) {
+  .timer-pill { bottom: calc(40px + 78px); }
+}
+
+/* ============================================================
+   MOOD — emoji + pop motion
+   ============================================================ */
+.face { position: relative; overflow: visible; }
+.face .face-emoji {
+  position: absolute; left: 50%; top: -2px;
+  transform: translate(-50%, 0) scale(.6);
+  font-size: 14px; line-height: 1; opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(52, 54, 56, .18));
+}
+.face.is-burst .face-emoji { animation: emojiBurst 720ms var(--e-out) both; }
+@keyframes emojiBurst {
+  0%   { opacity: 0; transform: translate(-50%, 4px) scale(.5) rotate(-8deg); }
+  35%  { opacity: 1; transform: translate(-50%, -20px) scale(1.15) rotate(4deg); }
+  100% { opacity: 0; transform: translate(-50%, -34px) scale(.9) rotate(0deg); }
+}
+.face.is-pop svg { animation: facePop 420ms var(--e-out); }
+@keyframes facePop {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.22) rotate(-4deg); }
+  70%  { transform: scale(.96) rotate(1deg); }
+  100% { transform: scale(1); }
+}
+.mood-preview .preview-emoji {
+  font-size: 34px; line-height: 1;
+  display: block;
+  animation: emojiPop 420ms var(--e-out);
+  filter: drop-shadow(0 6px 10px rgba(52, 54, 56, .16));
+}
+@keyframes emojiPop {
+  0%   { transform: scale(.7) rotate(-6deg); opacity: 0; }
+  60%  { transform: scale(1.12) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+.mood-sheet .chip .chip-emoji { margin-right: 5px; font-size: 13px; }
+
+[data-reduce-motion="true"] .face.is-burst .face-emoji,
+[data-reduce-motion="true"] .face.is-pop svg,
+[data-reduce-motion="true"] .mood-preview .preview-emoji,
+[data-reduce-motion="true"] .timer-pill,
+[data-reduce-motion="true"] .head-badge,
+[data-reduce-motion="true"] .timer-pill .t-dot { animation: none !important; }
