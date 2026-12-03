@@ -148,6 +148,99 @@
   }
 
   /* ---------------------------------------------------------
+     Where she is in her cycle — read from her own records only.
+     --------------------------------------------------------- */
+  function phase() {
+    const st = store() && store().get();
+    const C = global.FlowraCycle;
+    if (!st || !C || !st.meta || !st.meta.onboarded) return null;
+    let info;
+    try { info = C.dayInfo(C.ymd(new Date()), st.periods, st.profile); } catch (e) { return null; }
+    if (!info || !info.hasData) return null;
+    return info;
+  }
+
+  /* the mood the little avatars wear around the app */
+  function moodForPhase(info) {
+    if (!info) return 'idle';
+    if (info.isLate) return 'think';
+    if (info.recordedPeriod) return 'sleepy';
+    if (info.phase === 'luteal') return 'idle';
+    return 'happy';
+  }
+
+  /* ---------------------------------------------------------
+     Minis — the same toy, small, in the corners of the app.
+     --------------------------------------------------------- */
+  function mountMinis() {
+    const info = phase();
+    const mood = moodForPhase(info);
+    $$('[data-buddy-mini]').forEach((slot) => {
+      const size = Number(slot.dataset.size) || 28;
+      const m = slot.dataset.mood || mood;
+      slot.innerHTML = buddySVG(buddy.id, size, m);
+      slot.classList.add('buddy-mini');
+    });
+  }
+
+  /* A short line near the floating buddy, without opening anything. */
+  let whisperTimer = null;
+  function whisper(text, kind) {
+    if (!text) return;
+    let el = $('#buddyWhisper');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'buddyWhisper';
+      el.className = 'buddy-whisper';
+      el.setAttribute('role', 'status');
+      document.body.appendChild(el);
+    }
+    el.className = `buddy-whisper is-${kind || 'soft'} is-in`;
+    el.innerHTML = `<span class="buddy-whisper-ico">${buddySVG(buddy.id, 26, 'happy')}</span><p>${esc(text)}</p>`;
+    el.hidden = false;
+    whisperTimer && global.clearTimeout(whisperTimer);
+    whisperTimer = global.setTimeout(() => {
+      el.classList.remove('is-in');
+      global.setTimeout(() => { if (!el.classList.contains('is-in')) el.hidden = true; }, 260);
+    }, 5200);
+    if (ui() && ui().feedback) ui().feedback(kind === 'warn' ? 'warn' : 'select');
+  }
+
+  /* "I noticed" — the app tells the buddy what just happened. */
+  const REACTIONS = {
+    period: 'Logged. Day 1 — I will keep the next few days gentle: heat, iron, water.',
+    mood: 'Mood noted. Thank you — that one is easy to skip and it matters most.',
+    timer: 'Time is up. Sit up slowly, drink some water.',
+    saved: 'Saved. Your pattern is getting clearer every day.',
+    late: 'Still nothing? That is okay. Ask me "period late hai" whenever you want to think it through.',
+    water: 'Water logged. Good — most of the dizziness on heavy days is just that.'
+  };
+
+  function react(kind, line) {
+    const text = line || REACTIONS[kind];
+    if (!text) return;
+    if (isOpen()) bubble(`<p>${esc(text)}</p>`, 'buddy');
+    else whisper(text, kind === 'late' ? 'warn' : 'soft');
+    setState(kind === 'mood' || kind === 'saved' ? 'happy' : 'idle', 1800);
+  }
+
+  /* a pat: hop, blush, one warm line */
+  const PATS = [
+    'That tickles. I am here.',
+    'Pat received. Whatever today is, you are doing fine.',
+    'I like this job. Ask me anything whenever you are ready.',
+    'Still here. Still on your side.',
+    'You do not have to explain anything. Just say what hurts.'
+  ];
+  function pat() {
+    setState('happy', 1400);
+    if (ui() && ui().feedback) ui().feedback('success');
+    const line = PATS[Math.floor(Math.random() * PATS.length)];
+    if (isOpen()) bubble(`<p>${esc(line)}</p>`, 'buddy');
+    else whisper(line, 'hug');
+  }
+
+    /* ---------------------------------------------------------
      Rendering
      --------------------------------------------------------- */
   function paint() {
@@ -159,6 +252,7 @@
     if (name) name.textContent = TOYS[buddy.id].name;
     const role = $('#buddyRole');
     if (role) role.textContent = `${TOYS[buddy.id].role} · answers on this device`;
+    mountMinis();
   }
 
   function setState(state, revertMs) {
@@ -226,7 +320,8 @@
     if (!g || !box) return;
     box.innerHTML = g.SUGGESTIONS.map((s) =>
       `<button class="buddy-chip" data-buddy-topic="${esc(s.topic)}">${esc(s.label)}</button>`
-    ).join('');
+    ).join('') +
+      '<button class="buddy-chip is-plan" data-act="open-plan"><svg width="12" height="12" style="margin-right:5px"><use href="#i-leaf"/></svg>This week\'s plan</button>';
   }
 
   function renderPicker() {
@@ -242,25 +337,50 @@
   /* ---------------------------------------------------------
      Answering
      --------------------------------------------------------- */
-  function answer(topicId) {
+  function answer(topicId, alt) {
     const g = global.FlowraGuide;
     if (!g) return;
     const topic = g.TOPICS[topicId];
     if (!topic) return;
     buddy.lastTopic = topicId;
 
-    bubble(authorCard(topic, topicId), 'buddy');
+    bubble(authorCard(topic, topicId, alt), 'buddy');
     setState(topic.flags && topic.flags.length > 2 ? 'worry' : 'happy', 2600);
     if (ui()) {
       ui().feedback && ui().feedback(topicId === 'pain' || topicId === 'bleed' ? 'warn' : 'select');
     }
   }
 
-  function authorCard(topic, topicId) {
+  /* one line that ties the answer to where she actually is */
+  function phaseLine(topicId) {
+    const info = phase();
+    if (!info) return '';
+    const label = String(info.phaseLabel || '').toLowerCase();
+    if (topicId === 'late' && info.isLate) return 'You are late by your own dates right now — so this is the page for today.';
+    if (!label) return '';
+    if ((topicId === 'food' || topicId === 'move' || topicId === 'body') && info.phase === 'luteal') {
+      return `Day ${info.cycleDay} — you are in the pre-period week, which is exactly when food and sleep move the needle most.`;
+    }
+    if ((topicId === 'pain' || topicId === 'bleed') && info.recordedPeriod) {
+      return `Day ${info.cycleDay} of this period.`;
+    }
+    if (info.phase === 'follicular' && topicId === 'move') {
+      return `Day ${info.cycleDay} — the good week for the harder sessions.`;
+    }
+    return '';
+  }
+
+  function authorCard(topic, topicId, alt) {
     const g = global.FlowraGuide;
     const rows = topic.body.map((row) =>
       `<li><strong>${esc(row[0])}</strong> ${esc(row[1])}</li>`).join('');
     const flags = (topic.flags || []).map((f) => `<li>${esc(f)}</li>`).join('');
+    const line = phaseLine(topicId);
+    const more = (g.FOLLOWUPS[topicId] || []).slice(0, 3).map(([id, label]) =>
+      `<button class="buddy-chip buddy-chip-sm" data-buddy-topic="${esc(id)}">${esc(label)}</button>`).join('');
+    const altChip = alt && g.TOPICS[alt]
+      ? `<button class="buddy-chip buddy-chip-sm is-alt" data-buddy-topic="${esc(alt)}">Also: ${esc(g.TOPICS[alt].title.toLowerCase())}</button>`
+      : '';
     return `
       <div class="buddy-card">
         <div class="buddy-card-head">
@@ -268,9 +388,11 @@
           <div><strong>${esc(topic.title)}</strong><small>${esc(topic.sub || '')}</small></div>
         </div>
         <p class="buddy-opener">${esc(g.opener(topicId))}</p>
+        ${line ? `<p class="buddy-mine">${esc(line)}</p>` : ''}
         <ul class="buddy-list">${rows}</ul>
         ${flags ? `<div class="buddy-flags"><strong>Get seen, sooner rather than later</strong><ul>${flags}</ul></div>` : ''}
         <p class="buddy-note">${esc(topic.ask || 'General information, not medical advice.')}</p>
+        ${(more || altChip) ? `<div class="buddy-more">${more}${altChip}</div>` : ''}
         <div class="buddy-actions">
           <button class="btn-mini" data-act="open-timer">Comfort timer</button>
           <button class="btn-mini" data-act="open-care">Care guide</button>
@@ -308,9 +430,10 @@
     global.setTimeout(() => {
       done();
       const g = global.FlowraGuide;
-      const topicId = g ? g.matchTopic(text) : null;
+      const hit = g && g.matchDetailed ? g.matchDetailed(text) : { topic: g ? g.matchTopic(text) : null };
+      const topicId = hit && hit.topic;
       if (topicId) {
-        answer(topicId);
+        answer(topicId, hit.alt);
       } else {
         setState('worry', 2200);
         bubble(`<p>I did not find that in my notes. I can help with: period late, pain, heavy bleeding, food, movement, what your body is doing, or “something happened”.</p>
@@ -375,6 +498,34 @@
     paint();
     renderPicker();
     chips();
+    mountMinis();
+
+    /* the floating buddy: tap opens, hold is a pat */
+    const fab = $('#buddyFab');
+    if (fab) {
+      let downAt = 0;
+      let held = null;
+      const start = () => {
+        downAt = Date.now();
+        held = global.setTimeout(() => { held = null; pat(); }, 460);
+      };
+      const end = () => {
+        if (held) { global.clearTimeout(held); held = null; }
+        const took = Date.now() - downAt;
+        if (took < 420) open();
+        downAt = 0;
+      };
+      fab.addEventListener('pointerdown', start, { passive: true });
+      fab.addEventListener('pointerup', end, { passive: true });
+      fab.addEventListener('pointerleave', () => { if (held) { global.clearTimeout(held); held = null; } }, { passive: true });
+      fab.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+
+    /* tapping the portrait is a pat too */
+    const portrait = $('#buddyPortrait');
+    if (portrait) {
+      portrait.addEventListener('click', (e) => { e.stopPropagation(); pat(); });
+    }
 
     const sheet = $('#buddy');
     if (sheet) {
@@ -395,6 +546,20 @@
       });
     }
 
+    const thread = $('#buddyThread');
+    if (thread) {
+      let y0 = null;
+      thread.addEventListener('touchstart', (e) => {
+        if (!e.touches || !e.touches[0]) return;
+        y0 = e.touches[0].clientY;
+      }, { passive: true });
+      thread.addEventListener('touchmove', (e) => {
+        if (y0 == null || !e.touches || !e.touches[0]) return;
+        if (e.touches[0].clientY - y0 > 70 && thread.scrollTop <= 0) { y0 = null; close(); }
+      }, { passive: true });
+      thread.addEventListener('touchend', () => { y0 = null; }, { passive: true });
+    }
+
     const form = $('#buddyForm');
     if (form) {
       form.addEventListener('submit', (e) => {
@@ -409,7 +574,7 @@
 
   global.FlowraBuddy = {
     bind, open, close, ask, askTopic, answer, setToy, paint, renderPicker,
-    isOpen, TOYS, buddy,
+    isOpen, TOYS, buddy, react, pat, whisper, mountMinis, phase,
     svg: buddySVG,
     get id() { return buddy.id; }
   };

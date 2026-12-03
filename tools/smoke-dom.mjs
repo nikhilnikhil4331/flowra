@@ -1108,7 +1108,9 @@ console.log('\n— buddy —');
     const text = $('#buddyThread').textContent;
     return /day \d+|days until|on day|past its usual/i.test(text);
   });
-  check('every suggestion is offered as a chip', () => $$('#buddyChips .buddy-chip').length === window.FlowraGuide.SUGGESTIONS.length);
+  check('every suggestion is offered as a chip', () =>
+    $$('#buddyChips .buddy-chip[data-buddy-topic]').length === window.FlowraGuide.SUGGESTIONS.length);
+  check('the chips include a way into the phase plan', () => !!$('#buddyChips .buddy-chip.is-plan'));
   const before = $$('#buddyThread .buddy-msg').length;
   click($('#buddyChips .buddy-chip[data-buddy-topic="pain"]'));
   await wait(80);
@@ -1171,6 +1173,170 @@ console.log('\n— period running late —');
   const guide = alt.window.FlowraGuide.TOPICS.late;
   check('the late topic says when to test', () => /test/i.test(JSON.stringify(guide)));
   check('the late topic says when late needs a clinician', () => /3 months|three months|thyroid|PCOS/i.test(JSON.stringify(guide)));
+}
+
+
+console.log('\n— the phase plan (researched) —');
+{
+  const G = window.FlowraGuide;
+  check('three phase plans are bundled', () => !!G.PLAN && G.PLAN_ORDER.length === 3 &&
+    G.PLAN_ORDER.every((k) => G.PLAN[k] && G.PLAN[k].cards.length >= 2));
+  check('every plan row is a title + an explanation', () => G.PLAN_ORDER.every((k) =>
+    G.PLAN[k].cards.every((c) => c.rows.every((r) => r[0] && r[1] && r[1].length > 40))));
+  check('every plan carries red flags', () => G.PLAN_ORDER.every((k) => G.PLAN[k].flags.length >= 2));
+  check('every plan names its sources', () => G.PLAN_ORDER.every((k) => /NHS|MedlinePlus|ACOG|review/i.test(G.PLAN[k].sources)));
+  check('the pre-period plan leans on calcium, salt and sleep', () => {
+    const text = JSON.stringify(G.PLAN.pre);
+    return /calcium/i.test(text) && /2,300|salt/i.test(text) && /sleep|7–9/i.test(text);
+  });
+  check('the B6 warning is in the copy, not just the dose', () => /100 mg/i.test(JSON.stringify(G.PLAN.pre)) && /tingling|nerve/i.test(JSON.stringify(G.PLAN.pre)));
+  check('menstrual phase gets the period plan', () => G.planFor('menstrual').key === 'period');
+  check('luteal phase gets the pre-period plan', () => G.planFor('luteal').key === 'pre');
+  check('follicular phase gets the rebuild plan', () => G.planFor('follicular').key === 'after');
+  check('four pre-period nudges, one per idea', () => G.PRE_NOTES.length === 4 &&
+    G.PRE_NOTES.map((n) => n.days).join(',') === '7,5,3,1');
+  check('the nudges do not repeat each other', () => new Set(G.PRE_NOTES.map((n) => n.body)).size === 4);
+  check('every topic offers follow-ups', () => Object.keys(G.TOPICS).every((id) =>
+    G.FOLLOWUPS[id] && G.FOLLOWUPS[id].length === 3 && G.FOLLOWUPS[id].every(([t]) => !!G.TOPICS[t])));
+}
+
+console.log('\n— a smarter matcher —');
+{
+  const G = window.FlowraGuide;
+  check('a typo still finds the topic', () => G.matchTopic('perod late hai') === 'late');
+  check('“neend nahi aa rahi” finds the sleep note', () => G.matchTopic('neend nahi aa rahi') === 'care');
+  check('“bloating ho rahi hai” finds the body note', () => G.matchTopic('bloating ho rahi hai') === 'body');
+  check('“kya kha sakti hoon” finds food', () => G.matchTopic('kya kha sakti hoon') === 'food');
+  check('a close second is offered as an alternative', () => {
+    const hit = G.matchDetailed('clot aa raha hai');
+    return hit.topic === 'bleed' && hit.alt === 'during';
+  });
+  check('a short unrelated question is still refused', () => {
+    const hit = G.matchDetailed('mera naam kya hai');
+    return hit.topic === null && hit.alt === null;
+  });
+}
+
+console.log('\n— the plan on screen —');
+{
+  check('the plan card is on home', () => !!$('#planCard'));
+  check('the plan card shows the current phase', () => $('#planCard').hidden === false && $('#planTitle').textContent.length > 3);
+  check('the plan card says what to do today', () => /calcium|meal|salt|heat|iron|protein/i.test($('#planSub').textContent));
+  click($('#planCard'));
+  await wait(120);
+  check('the plan sheet opens', () => $('#plan').hidden === false && window.FlowraUI.planOpen());
+  check('three phase tabs are offered', () => $$('#planTabs .plan-tab').length === 3);
+  check('the sheet lists numbered rows', () => $$('#planBody .plan-row').length >= 4);
+  check('the sheet shows the red flags', () => $('#planBody .plan-flags') !== null);
+  check('the sheet names its sources', () => /NHS|MedlinePlus|ACOG/i.test($('#planSources').textContent));
+  check('it repeats that this is not a diagnosis', () => /not a diagnosis/i.test($('#planSources').textContent) || /not a diagnosis/i.test($('#planBody').textContent));
+  const before = $('#planBody').textContent;
+  click($('#planTabs .plan-tab[data-plan="after"]'));
+  await wait(80);
+  check('switching phase swaps the content', () => $('#planBody').textContent !== before);
+  check('the active tab is marked', () => $('#planTabs .plan-tab.is-on').getAttribute('data-plan') === 'after');
+  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await wait(340);
+  check('Escape closes the plan sheet', () => !window.FlowraUI.planOpen());
+  check('the settings list previews all four nudges', () => $$('#carePlanList li').length === 4);
+  check('the nudges are labelled by days', () => /−7/.test($('#carePlanList').textContent));
+}
+
+console.log('\n— the buddy is present all over the app —');
+{
+  check('small avatars are mounted in the app', () => $$('[data-buddy-mini]').length >= 3);
+  check('every mini is a painted toy', () => $$('[data-buddy-mini]').every((s) => !!s.querySelector('svg')));
+  const first = $$('[data-buddy-mini]')[0].innerHTML;
+  window.FlowraBuddy.setToy('pea', true);
+  await wait(60);
+  check('changing toy repaints the minis too', () => $$('[data-buddy-mini]')[0].innerHTML !== first);
+  window.FlowraBuddy.setToy('momo', true);
+  await wait(40);
+  check('the greeting chip counts her day', () => /day \d+|ask me/i.test($('#helloBuddyLine').textContent));
+}
+
+console.log('\n— gestures —');
+{
+  const B = window.FlowraBuddy;
+  if (window.FlowraBuddy.isOpen()) { window.FlowraBuddy.close(); await wait(340); }
+  const fab = $('#buddyFab');
+  fab.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+  await wait(520);
+  check('holding the toy pats it instead of opening the chat', () => {
+    const w = $('#buddyWhisper');
+    return !!w && w.hidden === false && !B.isOpen();
+  });
+  check('the pat says something warm', () => $('#buddyWhisper').textContent.trim().length > 10);
+  fab.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
+  await wait(60);
+  check('a long press does not also open the sheet', () => !B.isOpen());
+  fab.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+  await wait(40);
+  fab.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
+  await wait(80);
+  check('a quick tap still opens the chat', () => B.isOpen());
+  const msgs = $$('#buddyThread .buddy-msg').length;
+  click($('#buddyPortrait'));
+  await wait(80);
+  check('tapping the portrait in the sheet is a pat', () => $$('#buddyThread .buddy-msg').length > msgs);
+  $('#buddyThread').dispatchEvent(new window.Event('touchstart', { bubbles: true }));
+  window.FlowraBuddy.close();
+  await wait(340);
+}
+
+console.log('\n— follow-ups keep the chat going —');
+{
+  const B = window.FlowraBuddy;
+  window.FlowraBuddy.open('pain');
+  await wait(420);
+  check('the answer offers follow-ups', () => $$('#buddyThread .buddy-more [data-buddy-topic]').length >= 3);
+  const chips = $$('#buddyThread .buddy-more [data-buddy-topic]');
+  const target = chips[chips.length - 1].dataset.buddyTopic;
+  const before = $$('#buddyThread .buddy-card').length;
+  click(chips[chips.length - 1]);
+  await wait(420);
+  check('a follow-up answers without retyping', () => $$('#buddyThread .buddy-card').length > before);
+  check('the follow-up landed on a real topic', () => window.FlowraBuddy.buddy.lastTopic === target);
+  window.FlowraBuddy.close();
+  await wait(340);
+  check('the buddy can react to what you logged', () => {
+    window.FlowraBuddy.react('period');
+    const w = $('#buddyWhisper');
+    return !!w && /logged|day 1|gentle/i.test(w.textContent);
+  });
+}
+
+console.log('\n— pre-period reminders —');
+{
+  const notes = [];
+  const w = window;
+  w.Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: {
+      LocalNotifications: {
+        checkPermissions: () => Promise.resolve({ display: 'granted' }),
+        requestPermissions: () => Promise.resolve({ display: 'granted' }),
+        schedule: (o) => { notes.push(o); return Promise.resolve(); },
+        cancel: () => Promise.resolve()
+      }
+    }
+  };
+  w.FlowraStore.update((st) => { st.profile.notifications = true; });
+  w.FlowraUI.refreshReminderSchedule();
+  await wait(140);
+  const all = notes.flatMap((n) => n.notifications || []);
+  const plan = [2200, 2201, 2202, 2203].map((id) => all.find((n) => n.id === id));
+  check('four pre-period nudges are scheduled', () => plan.every(Boolean));
+  check('each nudge fires at the chosen time', () => plan.every((n) => n.schedule && n.schedule.at && !isNaN(new Date(n.schedule.at).getTime())));
+  check('the nudges match the written copy', () => plan.every((n, i) => n.body === window.FlowraGuide.PRE_NOTES[i].body));
+  check('the nudges are discreet — no cycle words leak', () => plan.every((n) => !/period|cycle|blood/i.test(n.body)));
+  check('the nudges arrive before the estimated start', () => {
+    const first = all.find((n) => n.id === 2000);
+    if (!first) return true;
+    const start = new Date(first.schedule.at).getTime();
+    return plan.every((n) => new Date(n.schedule.at).getTime() < start);
+  });
+  delete w.Capacitor;
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);
