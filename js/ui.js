@@ -899,8 +899,44 @@
   /* =========================================================
      RENDER ALL
      ========================================================= */
+  /* "It is late" is the one thing worth surfacing unprompted — with a way to
+     understand it, not a scare. Latness is measured from the last recorded
+     start, so a projected cycle that simply never arrived is counted once. */
+  const daysBetween = (a, b) =>
+    Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
+
+  function lateDays() {
+    const list = store().periods.slice().sort((a, b) => String(a.start).localeCompare(String(b.start)));
+    const last = list[list.length - 1];
+    if (!last) return null;
+    const cycle = Number(profile().cycleLength) || last.cycleLength || 28;
+    const today = C.ymd(new Date());
+    const late = daysBetween(last.start, today) - cycle;
+    return late > 0 ? late : null;
+  }
+
+  function renderLateCard() {
+    const card = $('#lateCard');
+    if (!card) return;
+    const today = C.ymd(new Date());
+    const info = infoFor(today);
+    const late = info.recordedPeriod ? null : lateDays();
+    const show = !!late && late >= 1 && !!info.hasData && late <= 120;
+    card.hidden = !show;
+    if (!show) return;
+    const title = $('#lateTitle');
+    if (title) title.textContent = late === 1 ? 'Your period is a day late' : `Your period is ${late} days late`;
+    const body = $('#lateBody');
+    if (body) {
+      body.textContent = late >= 14
+        ? 'Two weeks or more — a test is the honest next step. Your buddy can walk you through it.'
+        : 'A few days is common. Ask your buddy what can shift a cycle, and when to test.';
+    }
+  }
+
   function renderAll() {
     renderGreeting();
+    renderLateCard();
     renderWeekStrip();
     renderRing();
     renderMood();
@@ -1323,6 +1359,18 @@
         if (act === 'open-care') { openCare(e.target.closest('[data-care-kind]')?.dataset.careKind); return; }
         if (act === 'close-care') { closeCare(); return; }
         if (act === 'open-timer') { openTimer(); return; }
+        if (act === 'open-buddy') {
+          if (global.FlowraBuddy) global.FlowraBuddy.open();
+          return;
+        }
+        if (act === 'close-buddy') {
+          if (global.FlowraBuddy) global.FlowraBuddy.close();
+          return;
+        }
+        if (act === 'ask-late') {
+          if (global.FlowraBuddy) global.FlowraBuddy.open('late');
+          return;
+        }
         if (act === 'care-timer') { closeCare(); openTimer(); return; }
         if (act === 'close-timer') { closeTimer(); return; }
         if (act === 'timer-start') {
@@ -1361,8 +1409,7 @@
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        const timerSheet = $('#timer');
-        if (timerSheet && timerSheet.classList.contains('is-open')) { closeTimer(); return; }
+        if (closeTopLayer()) return;
         if (els.sheet.classList.contains('is-open')) closeSheet();
       }
     });
@@ -1544,6 +1591,10 @@
   /* One entry point for a system back press: the topmost layer closes first,
      then navigation, then the app itself. Returns true when something closed. */
   function closeTopLayer() {
+    if (global.FlowraBuddy && global.FlowraBuddy.isOpen && global.FlowraBuddy.isOpen()) {
+      global.FlowraBuddy.close();
+      return true;
+    }
     const timerSheet = $('#timer');
     if (timerSheet && !timerSheet.hidden && timerSheet.classList.contains('is-open')) { closeTimer(); return true; }
     const care = $('#care');
@@ -2022,7 +2073,7 @@
     const LN = nativeNotifications();
     if (!LN) return;
     const ids = [];
-    for (let i = 0; i < NOTE_CYCLE_SLOTS; i++) ids.push(NOTE_CYCLE_BASE + i);
+    for (let i = 0; i <= NOTE_CYCLE_SLOTS; i++) ids.push(NOTE_CYCLE_BASE + i);
     cancelNative(ids);
     if (!on || profile().notifications !== true) return;
 
@@ -2042,6 +2093,23 @@
         schedule: { at, allowWhileIdle: true }
       });
     });
+    // one "running late" check, three days after the first estimated start
+    const first = upcomingReminders(1)[0];
+    if (first) {
+      const parts = first.date.split('-').map(Number);
+      const at = new Date(parts[0], parts[1] - 1, parts[2] + 3, hour, minute, 0);
+      if (at.getTime() > now + 60000) {
+        notes.push({
+          id: NOTE_CYCLE_BASE + NOTE_CYCLE_SLOTS,
+          title: 'Flowra',
+          body: 'Your usual pattern is running a little late. Nothing to do — note it when it arrives.',
+          smallIcon: 'ic_stat_flowra',
+          iconColor: '#EA0A6D',
+          schedule: { at, allowWhileIdle: true }
+        });
+      }
+    }
+
     scheduleNative(notes);
     renderReminderPlan();
   }
@@ -2231,6 +2299,7 @@
     view, MOODS, FLOW, SYMPTOMS, renderRing, renderCalendar,
     openCare, closeCare, closeTopLayer, sound, haptic, feedback, renderFaces, renderMoodPreview, renderMood,
     openTimer, closeTimer, bindTimer, timerStart, timerPause, timerReset, timerRender, timer,
+    renderLateCard,
     pushNotification, renderNotifyStatus, refreshNativePermission, scheduleNativeDaily,
     scheduleNativeReminders, refreshReminderSchedule, renderReminderPlan, reminderClock, upcomingReminders
   };

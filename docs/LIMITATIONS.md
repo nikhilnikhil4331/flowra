@@ -9,11 +9,19 @@ Written to be accurate rather than flattering.
   Fertility is shown only as an estimated window, labelled *est.*, drawn from your own
   recorded cycles.
 - It is **not** a contraceptive and says so in Settings.
-- It gives no medication, dosage or treatment advice.
-- Late periods are flagged as "late", not interpreted. If data is thin, the app says
-  "not enough data" instead of inventing a number.
-- If anything feels off, the app points to a clinician — it does not attempt to answer
-  a medical question.
+- It gives **no dose**. The buddy may name what people commonly take (paracetamol,
+  ibuprofen, naproxen) together with "read the pack, never exceed the daily maximum printed
+  on it, ask a pharmacist" — and lists who should not self-treat. That is the limit of it.
+- The buddy is a **librarian, not a model**: it matches your words against eight bundled
+  topics and prints the matching note. It never generates text, never calls the network,
+  and an unrelated question is answered with "I did not find that in my notes" plus a
+  pointer to a clinician. There is no chat history on any server because there is no server.
+- Prescription-only medicines (for example tranexamic acid for heavy bleeding) are described
+  as "only through a doctor" — never as something to buy.
+- Late periods are flagged as "late", measured from your last recorded start. If data is thin,
+  the app says "not enough data" instead of inventing a number.
+- If anything feels off, the app points to a clinician. Every consequential card repeats that
+  it is not a diagnosis.
 
 ## Feature gaps in this build
 
