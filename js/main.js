@@ -18,36 +18,89 @@
   /* ------------------------------------------------------------
      SPLASH → FLOW
      ------------------------------------------------------------ */
+  function isNativeApp() {
+    const C = global.Capacitor;
+    if (!C) return false;
+    try {
+      if (typeof C.isNativePlatform === 'function') return !!C.isNativePlatform();
+      if (typeof C.getPlatform === 'function') return C.getPlatform() !== 'web';
+    } catch (e) { /* fall through */ }
+    return false;
+  }
+
+  /* The installed app carries its own copy of every file, so a service worker can
+     only ever hand it an older build (that is how a fix can "not arrive" on a
+     phone). Retire any worker the previous install left behind, once. */
+  function retireServiceWorker() {
+    if (!isNativeApp() || !('serviceWorker' in navigator)) return;
+    const nav = navigator.serviceWorker;
+    const sweep = (nav.getRegistrations ? nav.getRegistrations() : Promise.resolve([]))
+      .catch(() => [])
+      .then((regs) => Promise.all(regs.map((r) => r.unregister().catch(() => false))))
+      .then(() => (global.caches && caches.keys ? caches.keys() : Promise.resolve([])))
+      .catch(() => [])
+      .then((keys) => Promise.all((keys || []).map((k) => caches.delete(k).catch(() => false))))
+      .catch(() => {});
+
+    if (!nav.controller) return;
+    let already = false;
+    try { already = sessionStorage.getItem('flowra.swRetired') === '1'; } catch (e) { /* ignore */ }
+    if (already) return;
+    try { sessionStorage.setItem('flowra.swRetired', '1'); } catch (e) { /* ignore */ }
+    // this load may have been served by the old worker: reload once, unregistered
+    Promise.race([sweep, new Promise((r) => setTimeout(r, 1200))]).then(() => {
+      try { location.reload(); } catch (e) { /* ignore */ }
+    });
+  }
+
   function boot() {
-    S.load();
-    S.applyTheme();
-    UI.init();
-    bindEditorial();
-    bindNav();
-    bindBack();
-    bindNativeBack();
+    const steps = [
+      () => S.load(),
+      () => S.applyTheme(),
+      () => UI.init(),
+      () => bindEditorial(),
+      () => bindNav(),
+      () => bindBack(),
+      () => bindNativeBack()
+    ];
+    for (const step of steps) {
+      // One broken feature must never take the whole app down with it — that is
+      // how a splash screen ends up stuck on a phone forever.
+      try { step(); } catch (err) { console.error('Flowra: boot step failed', err); }
+    }
 
     const age = performance.now();
     const minSplash = 1250;
     const wait = Math.max(0, minSplash - age);
+    setTimeout(leaveSplash, wait);
 
-    setTimeout(() => {
-      $('#splash').classList.add('is-gone');
-      setTimeout(() => { const sp = $('#splash'); if (sp) sp.remove(); }, 600);
-      decideEntry();
-    }, wait);
-
-    if ('serviceWorker' in navigator) {
+    retireServiceWorker();
+    if (!isNativeApp() && 'serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('sw.js').catch(() => { /* offline support is optional */ });
       });
     }
   }
 
+  let splashLeft = false;
+  function leaveSplash() {
+    if (splashLeft) return;
+    splashLeft = true;
+    const sp = $('#splash');
+    if (sp) {
+      sp.classList.add('is-gone');
+      setTimeout(() => { if (sp.parentNode) sp.remove(); }, 600);
+    }
+    try { decideEntry(); } catch (err) { console.error('Flowra: entry failed', err); }
+  }
+
   function decideEntry() {
     const state = S.get();
     if (state.meta.onboarded) {
-      showApp();
+      try { showApp(); } catch (err) {
+        console.error('Flowra: app entry failed', err);
+        showEditorial('onb1');
+      }
     } else {
       showEditorial('onb1');
     }
@@ -332,6 +385,12 @@
   /* Returns true when the back press belongs to the app (sheet, tab, guard). */
   function handleAppBack() {
     if (!inApp()) return false;
+    // hardware back with a field focused = dismiss the keyboard, not the app
+    const focus = document.activeElement;
+    if (focus && /^(INPUT|TEXTAREA|SELECT)$/.test(focus.tagName)) {
+      try { focus.blur(); } catch (e) { /* ignore */ }
+      return true;
+    }
     if (UI.closeTopLayer && UI.closeTopLayer()) { pushGuard(); return true; }
     if (currentPage !== 'home') { go('home'); pushGuard(); return true; }
     return false; // on home: let the platform have it
@@ -459,6 +518,12 @@
     get page() { return currentPage; },
     get hasGuard() { return guardState(); }
   };
+
+  global.FlowraBoot = { leaveSplash, isNativeApp, retireServiceWorker };
+
+  // Absolute last resort: if a script error stops boot before the splash is
+  // dismissed, drop it anyway so the person is never staring at a stuck logo.
+  setTimeout(() => { if (!splashLeft) leaveSplash(); }, 5000);
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);

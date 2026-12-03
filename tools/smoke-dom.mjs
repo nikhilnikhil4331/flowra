@@ -706,6 +706,81 @@ console.log('\n— layers stay open (rapid open/close) —');
   await wait(80);
 }
 
+console.log('\n— mobile shell hardening —');
+{
+  // 1. a profile with records is never sent back to onboarding
+  const b = boot({ periods: [{ id: 'p1', start: '2026-11-01', end: '2026-11-05' }], meta: { onboarded: false } });
+  await wait(2200);
+  const w = b.window, d = b.doc;
+  const q = (sel) => d.querySelector(sel);
+  check('records without the onboarded flag still open the app', () =>
+    q('#app').hidden === false && q('#ed').hidden === true);
+  check('the missing flag is repaired on load', () => w.FlowraStore.get().meta.onboarded === true);
+
+  // 2. the splash watchdog always clears the splash
+  const b2 = boot();
+  const w2 = b2.window, d2 = b2.doc;
+  check('the splash is on screen before boot finishes', () => !!d2.querySelector('#splash'));
+  w2.FlowraBoot.leaveSplash();
+  await wait(50);
+  check('leaveSplash drops the splash', () => !d2.querySelector('#splash') || d2.querySelector('#splash').classList.contains('is-gone'));
+  check('leaveSplash mounts a screen', () =>
+    d2.querySelector('.ed-screen.is-active') !== null || d2.querySelector('#app').hidden === false);
+  check('leaveSplash is idempotent', () => { w2.FlowraBoot.leaveSplash(); return true; });
+
+  // 3. native detection + service worker retirement
+  check('web build is not treated as native', () => w2.FlowraBoot.isNativeApp() === false);
+  w2.Capacitor = { isNativePlatform: () => true };
+  check('a Capacitor shell is detected', () => w2.FlowraBoot.isNativeApp() === true);
+  delete w2.Capacitor;
+
+  // 4. export on a phone cannot download — it copies instead
+  w.Capacitor = { isNativePlatform: () => true };
+  check('native export reports a clipboard copy', () => w.FlowraStore.exportFile() === 'clipboard');
+  delete w.Capacitor;
+  check('web export still downloads', () => w.FlowraStore.exportFile() === 'download');
+
+  // 5. hardware back dismisses the keyboard before leaving
+  q('[data-act="open-sheet"]').click();
+  await wait(320);
+  const input = q('#sheetNote');
+  if (input) input.focus();
+  check('a field in an open sheet can be focused', () => d.activeElement === input && !!input);
+  const native = { exit: 0, cb: null };
+  w.Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: {
+      App: {
+        addListener: (event, cb) => { if (event === 'backButton') native.cb = cb; return { remove() {} }; },
+        exitApp: () => { native.exit += 1; }
+      }
+    }
+  };
+  w.FlowraApp.bindNativeBack();
+  await wait(30);
+  if (native.cb) native.cb();
+  await wait(60);
+  check('native back blurs the field instead of exiting', () => d.activeElement !== input && native.exit === 0);
+  check('the sheet is still open after the keyboard-first back', () => q('#sheet').classList.contains('is-open'));
+  if (native.cb) native.cb();
+  await wait(420);
+  check('the next back closes the sheet', () => !q('#sheet').classList.contains('is-open'));
+  delete w.Capacitor;
+}
+
+console.log('\n— shipped service worker —');
+{
+  const sw = fs.readFileSync('sw.js', 'utf8');
+  check('the worker detects a native shell origin', () =>
+    sw.includes('NATIVE_SHELL') && sw.includes('https://localhost'));
+  check('inside the shell it unregisters and clears caches', () =>
+    sw.includes('registration.unregister()') && sw.includes('caches.delete(k)'));
+  check('inside the shell it never serves from cache', () =>
+    /if \(NATIVE_SHELL\) return;/.test(sw));
+  check('bundled fonts are part of the offline shell', () =>
+    ['inter-latin-var.woff2', 'fraunces-latin-var.woff2'].every((f) => sw.includes(f)));
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 if (fails.length) {
   console.log(fails.map((f) => ' ✗ ' + f).join('\n'));

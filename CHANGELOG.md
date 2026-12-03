@@ -4,6 +4,43 @@ All notable changes to Flowra are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.1] — 2026-12-01
+
+Phone-stability release. The headline: **fixes now actually reach an installed app.**
+Previous APKs could keep running an older build forever, because the service worker
+cached the old files and the native shell never reloaded them.
+
+### Fixed
+- **Stale build on the phone (the big one).** Inside the Capacitor shell the service
+  worker now deletes every cache, unregisters itself and reloads the app once, then
+  never intercepts a request again. An installed APK always runs the files it ships
+  with. The web PWA keeps its offline worker exactly as before.
+- **The splash screen can no longer get stuck.** Boot runs each step inside its own
+  try/catch, \`decideEntry\` falls back instead of throwing, and two watchdogs (a 1.2 s
+  retry in \`enterApp\`, a 5 s \`leaveSplash\` in JS and an ES5-only 5 s fallback in the
+  HTML itself) guarantee the splash is dismissed even if the scripts cannot run at all.
+- **A lost \`onboarded\` flag no longer re-runs onboarding.** If the device still holds
+  records, an account, moods or flow entries, the profile is treated as onboarded and
+  the flag is repaired on load.
+- **Export works on Android.** A WebView has no download handler, so the old
+  \`<a download>\` did nothing; on the phone the JSON is copied to the clipboard with a
+  clear toast. The browser build still downloads a file.
+- **Hardware back dismisses the keyboard first** instead of closing the app, and a
+  reopened sheet/care guide is no longer swallowed by a pending close timer.
+- **Fonts ship with the app** (Inter + Fraunces variable woff2, ~220 KB). No Google
+  Fonts request, no third-party call, identical typography offline and in the APK.
+- **\`prefers-reduced-motion\` is honoured**, so a phone with animations switched off
+  stops animating.
+- **No dead links in the app**: the design-notes row pointed at \`docs/REDESIGN.md\`,
+  which is not bundled — it now opens the repo on GitHub.
+- Android: \`VIBRATE\` (haptics) and \`POST_NOTIFICATIONS\` are declared explicitly.
+
+### Notes
+- The DOM smoke test grew to 158 checks (native detection, splash watchdog, export
+  path, keyboard-first back, the shipped worker's native guard).
+- Install 2.2.1 over 2.2.0: on the first launch it may reload itself once while it
+  clears the old cache. That is the migration, and it only happens once.
+
 ## [2.2.0] — 2026-12-01
 
 Mobile flow fix. Skip now means skip: choosing “continue without an account” lands you

@@ -1184,7 +1184,12 @@
           syncView();
           return;
         }
-        if (act === 'export') { S.exportFile(); toast('Export ready'); return; }
+        if (act === 'export') {
+          const how = S.exportFile();
+          if (how === 'clipboard') return;          // store.toast explains the copy
+          toast(how ? 'Export ready' : 'Export is blocked on this device');
+          return;
+        }
         if (act === 'toggle-fertile') {
           S.update((s) => { s.profile.fertileWindow = !(s.profile.fertileWindow !== false); });
           renderAll(); return;
