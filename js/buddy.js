@@ -193,6 +193,7 @@
       el.id = 'buddyWhisper';
       el.className = 'buddy-whisper';
       el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
       document.body.appendChild(el);
     }
     el.className = `buddy-whisper is-${kind || 'soft'} is-in`;
@@ -204,6 +205,13 @@
       global.setTimeout(() => { if (!el.classList.contains('is-in')) el.hidden = true; }, 260);
     }, 5200);
     if (ui() && ui().feedback) ui().feedback(kind === 'warn' ? 'warn' : 'select');
+  }
+
+  function hideWhisper() {
+    const el = $('#buddyWhisper');
+    if (!el) return;
+    el.classList.remove('is-in');
+    el.hidden = true;
   }
 
   /* "I noticed" — the app tells the buddy what just happened. */
@@ -224,6 +232,23 @@
     setState(kind === 'mood' || kind === 'saved' ? 'happy' : 'idle', 1800);
   }
 
+  /* three little hearts drift up from the toy */
+  function hearts(from) {
+    if (!from) return;
+    if (document.documentElement.getAttribute('data-reduce-motion') === 'true') return;
+    const box = from.getBoundingClientRect();
+    ['♥', '·', '♥'].forEach((ch, i) => {
+      const el = document.createElement('span');
+      el.className = 'hearts';
+      el.textContent = ch;
+      el.style.left = `${box.left + 10 + i * 14}px`;
+      el.style.bottom = `${global.innerHeight - box.top + 4}px`;
+      el.style.animationDelay = `${i * 90}ms`;
+      document.body.appendChild(el);
+      global.setTimeout(() => el.remove(), 1700);
+    });
+  }
+
   /* a pat: hop, blush, one warm line */
   const PATS = [
     'That tickles. I am here.',
@@ -234,6 +259,12 @@
   ];
   function pat() {
     setState('happy', 1400);
+    const fab = $('#buddyFab');
+    if (fab) {
+      fab.classList.add('is-pat');
+      global.setTimeout(() => fab.classList.remove('is-pat'), 700);
+      hearts(fab);
+    }
     if (ui() && ui().feedback) ui().feedback('success');
     const line = PATS[Math.floor(Math.random() * PATS.length)];
     if (isOpen()) bubble(`<p>${esc(line)}</p>`, 'buddy');
@@ -247,7 +278,16 @@
     const fab = $('#buddyFabAvatar');
     if (fab) fab.innerHTML = buddySVG(buddy.id, 34, buddy.open ? 'happy' : 'idle');
     const portrait = $('#buddyPortrait');
-    if (portrait) portrait.innerHTML = buddySVG(buddy.id, 76, buddy.state);
+    if (portrait) {
+      portrait.innerHTML = buddySVG(buddy.id, 76, buddy.state);
+      portrait.classList.toggle('is-think', buddy.state === 'think');
+    }
+    // the sheet's soft light takes the toy's colour
+    const sheet = $('#buddy');
+    if (sheet) {
+      const toy = TOYS[buddy.id] || TOYS.momo;
+      sheet.style.setProperty('--toy-glow', toy.body + '99');
+    }
     const name = $('#buddyTitle');
     if (name) name.textContent = TOYS[buddy.id].name;
     const role = $('#buddyRole');
@@ -343,6 +383,8 @@
     const topic = g.TOPICS[topicId];
     if (!topic) return;
     buddy.lastTopic = topicId;
+    const hint = $('#buddyHint');
+    if (hint) hint.hidden = true;
 
     bubble(authorCard(topic, topicId, alt), 'buddy');
     setState(topic.flags && topic.flags.length > 2 ? 'worry' : 'happy', 2600);
@@ -452,6 +494,8 @@
     buddy.open = true;
     paint();
     sheet.hidden = false;
+    const fabBtn = $('#buddyFab');
+    if (fabBtn) fabBtn.setAttribute('aria-expanded', 'true');
     const appEl = $('#app');
     if (appEl) appEl.setAttribute('inert', '');
     global.requestAnimationFrame(() => sheet.classList.add('is-open'));
@@ -462,9 +506,11 @@
     }
     chips();
     if (topicId) global.setTimeout(() => askTopic(topicId), 160);
+    hideWhisper();
     if (ui()) {
       ui().feedback && ui().feedback('open');
       ui().sound && ui().sound('pop');
+      ui().syncSheetFlag && ui().syncSheetFlag();
     }
     const input = $('#buddyAsk');
     if (input) global.setTimeout(() => { try { input.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 260);
@@ -475,13 +521,18 @@
     if (!sheet) return;
     buddy.open = false;
     sheet.classList.remove('is-open');
+    const fabBtn = $('#buddyFab');
+    if (fabBtn) fabBtn.setAttribute('aria-expanded', 'false');
     const appEl = $('#app');
     if (appEl) appEl.removeAttribute('inert');
     document.body.style.overflow = '';
     buddyCloseTimer && global.clearTimeout(buddyCloseTimer);
     buddyCloseTimer = global.setTimeout(() => { sheet.hidden = true; buddyCloseTimer = null; }, 300);
     paint();
-    if (ui()) ui().feedback && ui().feedback('close');
+    if (ui()) {
+      ui().feedback && ui().feedback('close');
+      ui().syncSheetFlag && ui().syncSheetFlag();
+    }
   }
   let buddyCloseTimer = null;
 
@@ -507,12 +558,19 @@
       let held = null;
       const start = () => {
         downAt = Date.now();
-        held = global.setTimeout(() => { held = null; pat(); }, 460);
+        fab.classList.add('is-press');
+        if (ui() && ui().haptic) ui().haptic('tap');
+        held = global.setTimeout(() => {
+          held = null;
+          fab.classList.remove('is-press');
+          pat();
+        }, 380);
       };
       const end = () => {
+        fab.classList.remove('is-press');
         if (held) { global.clearTimeout(held); held = null; }
         const took = Date.now() - downAt;
-        if (took < 420) open();
+        if (took < 340) open();
         downAt = 0;
       };
       fab.addEventListener('pointerdown', start, { passive: true });
@@ -560,6 +618,26 @@
       thread.addEventListener('touchend', () => { y0 = null; }, { passive: true });
     }
 
+    /* the input only offers to send when there is something to send */
+    const input = $('#buddyAsk');
+    const send = $('#buddySend');
+    if (input && send) {
+      const sync = () => { send.disabled = !input.value.trim(); };
+      input.addEventListener('input', sync);
+      sync();
+    }
+
+    /* one time only: "tap to talk, hold to pat" */
+    const st = store() && store().get();
+    if (st && st.profile && st.profile.buddyHinted !== true) {
+      global.setTimeout(() => {
+        const now = store() && store().get();
+        if (!now || !now.meta || !now.meta.onboarded) return;   // still onboarding
+        whisper('Tap me to chat. Hold me for a second and I will take it as a pat.');
+        if (store()) store().update((s2) => { s2.profile.buddyHinted = true; });
+      }, 2200);
+    }
+
     const form = $('#buddyForm');
     if (form) {
       form.addEventListener('submit', (e) => {
@@ -567,6 +645,8 @@
         const input = $('#buddyAsk');
         const value = input ? input.value : '';
         if (input) input.value = '';
+        const sendBtn = $('#buddySend');
+        if (sendBtn) sendBtn.disabled = true;
         ask(value);
       });
     }
@@ -574,7 +654,7 @@
 
   global.FlowraBuddy = {
     bind, open, close, ask, askTopic, answer, setToy, paint, renderPicker,
-    isOpen, TOYS, buddy, react, pat, whisper, mountMinis, phase,
+    isOpen, TOYS, buddy, react, pat, whisper, hideWhisper, mountMinis, phase, hearts,
     svg: buddySVG,
     get id() { return buddy.id; }
   };

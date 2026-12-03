@@ -1849,3 +1849,149 @@
 [data-reduce-motion="true"] .buddy-whisper,
 [data-reduce-motion="true"] .hearts,
 [data-reduce-motion="true"] .buddy-fab.is-pat svg { transition: none !important; animation: none !important; }
+
+/* ============================================================
+   POLISH — press feedback, the halo, the phase track, quiet details
+   ============================================================ */
+
+/* ---- the floating buddy: it reacts the instant you touch it ---- */
+.buddy-fab { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.buddy-fab.is-press { transform: scale(.9); box-shadow: var(--el-sunken-sm); }
+.buddy-fab.is-press .buddy-avatar svg { animation: toyBlink 420ms var(--e-out); }
+.buddy-ring {
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(234, 10, 109, .34);
+  opacity: 0;
+  pointer-events: none;
+}
+.buddy-fab.is-press .buddy-ring { animation: ringOut 520ms var(--e-out); }
+.buddy-fab.is-pat .buddy-avatar svg { animation: toyHop 620ms var(--e-out) 1; }
+@keyframes ringOut {
+  0% { opacity: .9; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+.buddy-fab[aria-expanded="true"] { box-shadow: var(--el-sunken-sm); transform: scale(.96); }
+
+/* ---- the sheet's soft light, tinted by the toy ---- */
+.buddy-sheet { overflow: hidden; }
+.buddy-halo {
+  position: absolute;
+  top: -110px; left: 50%;
+  width: 320px; height: 240px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 60%, var(--toy-glow, rgba(247, 198, 217, .55)), transparent 70%);
+  pointer-events: none;
+  opacity: .9;
+}
+.buddy-head { position: relative; }
+.buddy-portrait { position: relative; }
+.buddy-portrait.is-think::after {
+  content: "";
+  position: absolute; inset: -4px;
+  border-radius: 30px;
+  border: 1.5px solid rgba(234, 10, 109, .26);
+  animation: thinkPulse 1.6s var(--e-out) infinite;
+}
+@keyframes thinkPulse {
+  0%, 100% { opacity: .25; transform: scale(.98); }
+  50% { opacity: .7; transform: scale(1.02); }
+}
+.buddy-who h2 { transition: color 200ms var(--e-out); }
+
+.buddy-hint {
+  padding: 0 22px 6px;
+  font-size: 10.5px;
+  color: var(--text-3);
+  opacity: .85;
+}
+
+/* chips fade at the edges so the row reads as "more to the side" */
+.buddy-chips {
+  mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%);
+}
+
+/* messages arrive one after the other, not all at once */
+.buddy-msg { animation: msgIn 260ms var(--e-out) both; }
+.buddy-card-head strong { font-size: 13.6px; letter-spacing: -.005em; }
+.buddy-list li { padding-left: 13px; }
+.buddy-list li::before { top: 7px; }
+.buddy-more { margin-top: 11px; }
+
+/* the send button is quiet until there is something to send */
+.buddy-send { transition: opacity 180ms var(--e-out), transform 140ms var(--e-out); }
+.buddy-send[disabled] { opacity: .42; pointer-events: none; }
+.buddy-input input:focus { box-shadow: var(--el-sunken-sm), 0 0 0 2px rgba(234, 10, 109, .16); }
+
+/* ---- whisper: above the toast, never under a sheet ---- */
+.buddy-whisper {
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 156px);
+  box-shadow: var(--el-raised-sm), 0 26px 40px -26px rgba(52, 54, 56, .55);
+  backdrop-filter: saturate(1.1);
+}
+.buddy-whisper[hidden] { display: none; }
+body.has-sheet .buddy-whisper { opacity: 0; transform: translateY(6px) scale(.98); }
+
+/* ---- the phase track in the plan sheet ---- */
+.plan-track {
+  display: flex; align-items: center; gap: 6px;
+  padding: 0 22px 10px;
+}
+.plan-track span {
+  height: 5px; border-radius: 999px; flex: 1;
+  background: var(--sunken);
+  box-shadow: var(--el-sunken-sm);
+  transition: background 260ms var(--e-out);
+}
+.plan-track span.is-done { background: var(--sage, #B9C7A3); }
+.plan-track span.is-now { background: var(--hotpink-fill); }
+.plan-track i {
+  font-style: normal; font-size: 9.5px; color: var(--text-3);
+  letter-spacing: .04em; text-transform: uppercase;
+  margin-left: 2px; white-space: nowrap;
+}
+
+/* "one thing for today" — the row that actually gets done */
+.plan-hero {
+  display: flex; gap: 11px; align-items: flex-start;
+  padding: 12px 13px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(234, 10, 109, .07), rgba(185, 199, 163, .10));
+  border: 1px solid rgba(234, 10, 109, .12);
+}
+.plan-hero .plan-hero-k {
+  font-size: 9.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+  color: var(--hotpink-ink); display: block; margin-bottom: 3px;
+}
+.plan-hero strong { font-size: 12.6px; display: block; }
+.plan-hero p { font-size: 11.6px; line-height: 1.45; color: var(--text-3); margin-top: 2px; }
+.plan-hero-ico {
+  flex: none; width: 30px; height: 30px; border-radius: 10px;
+  display: grid; place-items: center;
+  background: rgba(255, 255, 255, .7);
+  box-shadow: var(--el-raised-xs);
+  color: var(--hotpink-ink);
+}
+
+/* tab switch settles instead of jumping */
+.plan-tabs .plan-tab { transition: color 160ms var(--e-out), box-shadow 160ms var(--e-out), transform 160ms var(--e-out); }
+.plan-tabs .plan-tab.is-on { transform: translateY(-1px); }
+.plan-block { animation: fadeUp 260ms var(--e-out) both; }
+.plan-block:nth-child(2) { animation-delay: 40ms; }
+.plan-block:nth-child(3) { animation-delay: 80ms; }
+
+/* ---- little things elsewhere ---- */
+.late-card { animation: fadeUp 320ms var(--e-out); }
+.plan-card:active .plan-ico { transform: scale(.94); }
+.plan-ico, .plan-hero-ico { transition: transform 160ms var(--e-out); }
+.hello-buddy span:first-child svg { transition: transform 220ms var(--e-out); }
+.hello-buddy:active span:first-child svg { transform: rotate(-6deg) scale(.94); }
+
+[data-reduce-motion="true"] .buddy-ring,
+[data-reduce-motion="true"] .buddy-portrait.is-think::after,
+[data-reduce-motion="true"] .plan-block,
+[data-reduce-motion="true"] .late-card { animation: none !important; }
+[data-reduce-motion="true"] .buddy-msg { transition: none !important; }

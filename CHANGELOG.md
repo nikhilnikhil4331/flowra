@@ -4,6 +4,33 @@ All notable changes to Flowra are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.1] — 2026-12-01
+
+A polish pass on the companion: it answers your thumb within a frame, the sheet wears the toy's
+colour, and the plan says one thing to do today instead of twelve things to read.
+
+### Changed
+- **Press, don't wait.** The floating toy scales down, dims onto its shadow and rings outward the
+  moment you touch it (with a tap of haptic), so *tap* and *hold* are telling you apart from the
+  first frame. The pat threshold is now **380 ms** — a full hold feels responsive instead of
+  slow. A pat throws three small hearts.
+- **The sheet belongs to the toy.** A soft radial halo in the toy's own palette behind the header,
+  repainted when you change toy, and a pulsing ring around the portrait while it is thinking.
+- **Whisper, politely.** The floating line now sits above the toast layer, never opens under a
+  sheet (`body.has-sheet`, kept in sync by every sheet), and announces itself to screen readers.
+- **First-run discovery.** Once, 2.2 seconds after onboarding: *"Tap me to chat. Hold me for a
+  second and I will take it as a pat."* — remembered in `profile.buddyHinted`, never repeated.
+- **A quieter input.** The Ask button is disabled and dimmed until there is something to send, and
+  the field gets a soft focus ring instead of the browser default. The one-line hint inside the
+  sheet steps aside as soon as a real answer is on screen.
+- **The plan, made doable.** A **"One thing for today"** card sits at the top of every phase (the
+  first row of the eating block), a three-bar **phase track** shows where you actually are versus
+  what you are reading, and blocks settle in one after another instead of appearing all at once.
+- **Smaller things.** Chips fade at the edges so the row reads as scrollable; the home call-to-action
+  tilts its toy on press; the send button, fab and sheet all respect `data-reduce-motion`.
+- 19 new DOM assertions (299 → 318), including the press state, the hearts, the thinking ring, the
+  disabled send button, the phase track and the sheet flag.
+
 ## [2.4.0] — 2026-12-01
 
 A companion, not a widget. The buddy now lives in the corners of the app, wears a mood that
