@@ -4,6 +4,49 @@ All notable changes to Flowra are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] — 2026-12-01
+
+A companion, not a widget. The buddy now lives in the corners of the app, wears a mood that
+matches your cycle, answers follow-ups, and reacts when you log something. Behind it: a
+**researched phase plan** — what to eat and how to move in the pre-period week, on your period,
+and the week after — plus four pre-period reminders that carry one idea each.
+
+### Added
+- **The plan, by phase.** `pre` (the 7 days before), `period`, `after` — opened from a home card
+  that always shows the phase you are actually in, from the care guide, or from a chip in the
+  buddy. Three tabs, numbered rows, red flags, and the sources on the sheet.
+  - Pre-period: calcium (three servings — the one supplement that helped in *every* trial that
+    tested it), six small meals instead of three, salt under ~2,300 mg, caffeine under two cups
+    and none after 4pm, no alcohol this week, whole grains over fried.
+  - Movement: 150 minutes a week spread out, strength twice, gentle on a bad evening.
+  - Sleep 7–9 hours, and supplements only after asking — with the honest caveat that B6 above
+    100 mg long-term causes nerve tingling.
+  - Period days: iron with vitamin C, 2–3 L water, heat 15–20 minutes, knees bent, 4-in/6-out
+    breathing. After: rebuild iron, protein at every meal, put the hard sessions here.
+- **Four pre-period reminders** at −7, −5, −3 and −1 days from your estimated start, using the
+  same time and the same switch as the rest: six small meals and less salt · calcium today ·
+  two cups of chai, sleep 7–9 · heat pad and an iron-rich dinner. Discreet on the lock screen
+  (no cycle words), previewed in Settings, cancelled cleanly when dates move.
+- **The buddy, everywhere.** Small copies of your toy in the home greeting, the insights header
+  and the care guide — same toy, same palette, a mood that follows your phase (happy, thinking,
+  sleepy on period days). Changing toy repaints all of them.
+- **Gestures.** Tap the floating toy to chat, **hold it to pat it** (a hop, a warm line, a soft
+  buzz — no sheet), tap the portrait inside the sheet for the same, and swipe down on the
+  conversation to close it.
+- **It reacts.** Log a period start, a mood or a finished comfort timer and the buddy says one
+  short line back — a whisper near the toy when the sheet is closed, a bubble in the thread when
+  it is open.
+- **A smarter matcher.** Typo tolerance (`perod` → period), stop-word filtering, a wider Hinglish
+  vocabulary (`neend nahi`, `bloating`, `kya kha sakti hoon`), and a second-best topic offered as
+  an "also" chip instead of being silently dropped. Follow-up chips after every answer keep the
+  conversation moving without retyping.
+- 51 new DOM assertions (248 → 299).
+
+### Changed
+- Layer order is now *timer → plan → buddy → care → log* for both `Escape` and the phone's back
+  button.
+- `docs/LIMITATIONS.md` names the sources and draws the line at "no dose".
+
 ## [2.3.1] — 2026-12-01
 
 Buddy. A soft-toy companion you can ask things, and a written library behind every answer —

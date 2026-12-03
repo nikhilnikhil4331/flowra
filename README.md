@@ -5,7 +5,7 @@ record kept on your own device — no account, no server, no tracking.
 
 [![CI](https://github.com/nikhilnikhil4331/flowra/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nikhilnikhil4331/flowra/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3B3B33.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.3.1-EA0A6D.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.4.0-EA0A6D.svg)](CHANGELOG.md)
 [![Installable PWA](https://img.shields.io/badge/PWA-installable-F0F0F2.svg)](manifest.webmanifest)
 
 ![Flowra screens](shots/flowra-ui-board.png)
@@ -34,6 +34,12 @@ linked from *Settings → Life & routines*.
   Every answer comes from a written library bundled in the app: no network, no model, no
   account. Red flags are always on screen, medicine names never come with invented doses,
   and an unrelated question falls back to "please ask a clinician" instead of guessing.
+- **A plan, by phase** — pre-period week, period days, and the week after: what to eat, how to
+  move, what to leave out, with the sources named. A home card always shows the phase you are
+  actually in, from your own records. Four pre-period reminders carry one idea each.
+- **A companion, not a widget** — the toy appears in the corners of the app in a mood that follows
+  your cycle, can be patted by holding it, and answers with follow-up chips. It reacts when you
+  log a period, a mood or finish a comfort timer.
 - **"Running late"** — home says how many days late, one tap explains what can shift a cycle
   and when to test, and a discreet notification arrives three days after the estimated start.
 - **Comfort timer** — a 5/10/15/20-minute countdown for a heat pad, breathing or resting.
@@ -111,7 +117,7 @@ CI builds the APK on every push that touches the app and attaches it to releases
 npm test              # 19 cycle-engine tests, zero dependencies
 npm run lint:css      # balanced CSS, no orphan declarations
 npm install           # jsdom, only for the DOM test (Node 22.22+)
-npm run test:dom      # 248 checks against the real markup
+npm run test:dom      # 299 checks against the real markup
 npm run check         # all three
 ```
 
@@ -162,7 +168,7 @@ flowra/
 │   └── app.js               legacy logic for life.html
 ├── tests/cycle.test.mjs     19 engine tests (node --test, no dependencies)
 ├── tools/
-│   ├── smoke-dom.mjs        248-check DOM smoke test (needs jsdom)
+│   ├── smoke-dom.mjs        299-check DOM smoke test (needs jsdom)
 │   ├── build-www.mjs        builds www/ for the Android shell + syncs the version
 │   ├── make-android-assets.py  launcher icons, splash screens, status-bar icon
 │   ├── css-check.mjs        structural CSS check

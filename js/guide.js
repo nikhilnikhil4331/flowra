@@ -40,7 +40,8 @@
       title: 'What your body may be doing',
       sub: 'The four phases, in plain words',
       tags: ['body', 'phase', 'changes', 'hormone', 'what happens', 'body me kya', 'andar kya', 'why',
-        'science', 'cycle phases', 'ovulation', 'luteal', 'follicular'],
+        'science', 'cycle phases', 'ovulation', 'luteal', 'follicular', 'bloating', 'bloated', 'bloat',
+        'sujan', 'pet phoola', 'tender breasts', 'breast pain', 'cravings', 'pms', 'premenstrual'],
       body: [
         ['Period (day 1 to ~5)', 'Oestrogen and progesterone are at their lowest. The womb lining sheds, so cramps, tiredness, lower back ache, looser stools and a lower pain threshold are all common.'],
         ['Follicular (after bleeding)', 'Oestrogen climbs. Energy, mood and skin often improve, and discharge becomes clearer and stretchier as ovulation gets closer.'],
@@ -61,7 +62,8 @@
       title: 'What to eat — and what to skip',
       sub: 'Food that helps on heavy, crampy days',
       tags: ['food', 'eat', 'diet', 'khana', 'kya khaun', 'kya khana', 'iron', 'nutrition', 'avoid food',
-        'cravings', 'cramps food'],
+        'cravings', 'cramps food', 'protein', 'calcium', 'magnesium', 'supplement', 'vitamin',
+        'kya kha sakti', 'khane me'],
       body: [
         ['Iron first', 'On heavy days you lose iron. Dal, rajma, chickpeas, spinach and other dark greens, dates, jaggery, eggs, chicken and fish all help. Pair plant iron with vitamin C (lemon, amla, orange, tomato) — it roughly doubles how much you absorb.'],
         ['Steady blood sugar', 'Eat every 3–4 hours instead of one big meal. Oats, whole grains, curd, nuts and fruit keep the shaky, irritable feeling of the luteal week steadier.'],
@@ -180,7 +182,9 @@
       icon: 'i-heart',
       title: 'Everyday comfort',
       sub: 'The small things that add up',
-      tags: ['comfort', 'care', 'relax', 'sleep', 'stress', 'self care', 'aaram', 'tired', 'low mood'],
+      tags: ['comfort', 'care', 'relax', 'sleep', 'stress', 'self care', 'aaram', 'tired', 'low mood',
+        'neend', 'neend nahi', 'cannot sleep', 'insomnia', 'so nahi', 'mood kharab', 'irritated',
+        'anxious', 'tension', 'burnout'],
       body: [
         ['Warmth', 'A heat pad, a warm shower, or a warm drink — 15 minutes is usually enough to take the edge off.'],
         ['Sleep', 'Poor sleep makes pain louder. A dark, cool room and a consistent bedtime do more than most supplements.'],
@@ -218,33 +222,231 @@
       .trim();
   }
 
-  function matchTopic(query) {
-    const q = normalise(query);
-    if (!q) return null;
-    const words = q.split(' ');
-    let best = null;
-    let bestScore = 0;
-    Object.keys(TOPICS).forEach((id) => {
-      const topic = TOPICS[id];
-      let score = 0;
-      topic.tags.forEach((tag) => {
-        const t = normalise(tag);
-        if (!t) return;
-        if (t.indexOf(' ') >= 0) {
-          if (q.indexOf(t) >= 0) score += t.split(' ').length * 3;
-        } else if (words.indexOf(t) >= 0) {
-          score += 2;
-        } else if (t.length > 4 && q.indexOf(t) >= 0) {
-          score += 1;
-        }
-      });
-      // a word can appear in the title too
-      const titleWords = normalise(topic.title).split(' ');
-      words.forEach((w) => { if (w.length > 3 && titleWords.indexOf(w) >= 0) score += 1; });
-      if (score > bestScore) { bestScore = score; best = id; }
-    });
-    return bestScore >= 2 ? best : null;
+  const STOP = new Set(['hai', 'ho', 'raha', 'rahi', 'hain', 'me', 'mein', 'mera', 'meri', 'kya', 'kaise',
+    'karun', 'karna', 'karu', 'kar', 'koi', 'kuch', 'the', 'and', 'for', 'what', 'why', 'is', 'are', 'of',
+    'to', 'a', 'i', 'my', 'me', 'it', 'do', 'should', 'can', 'help', 'please', 'pls', 'plz', 'na', 'hi', 'to']);
+
+  /* typo tolerance: "perod" should still find "period" */
+  function near(word, target) {
+    if (Math.abs(word.length - target.length) > 1) return false;
+    if (word === target) return true;
+    let i = 0, j = 0, diff = 0;
+    while (i < word.length && j < target.length) {
+      if (word[i] === target[j]) { i++; j++; continue; }
+      diff++;
+      if (diff > 1) return false;
+      if (word.length > target.length) i++;
+      else if (word.length < target.length) j++;
+      else { i++; j++; }
+    }
+    return true;
   }
+
+  function scoreTopic(topic, q, words) {
+    let score = 0;
+    topic.tags.forEach((tag) => {
+      const t = normalise(tag);
+      if (!t) return;
+      if (t.indexOf(' ') >= 0) {
+        if (q.indexOf(t) >= 0) score += t.split(' ').length * 3;
+        return;
+      }
+      if (words.indexOf(t) >= 0) { score += 2; return; }
+      if (t.length > 4 && q.indexOf(t) >= 0) { score += 1; return; }
+      if (t.length >= 5 && words.some((w) => w.length >= 4 && near(w, t))) score += 2;
+    });
+    const titleWords = normalise(topic.title).split(' ');
+    words.forEach((w) => {
+      if (w.length > 3 && !STOP.has(w) && titleWords.indexOf(w) >= 0) score += 1;
+    });
+    return score;
+  }
+
+  /* matchTopic → the best topic id, or null below the threshold.
+     matchDetailed → { topic, score, alt } so the buddy can offer "also see". */
+  function matchDetailed(query) {
+    const q = normalise(query);
+    if (!q) return { topic: null, score: 0, alt: null };
+    const words = q.split(' ').filter(Boolean);
+    const scored = Object.keys(TOPICS)
+      .map((id) => ({ id, score: scoreTopic(TOPICS[id], q, words) }))
+      .sort((a, b) => b.score - a.score);
+    const best = scored[0];
+    if (!best || best.score < 2) return { topic: null, score: best ? best.score : 0, alt: null };
+    const second = scored[1];
+    return {
+      topic: best.id,
+      score: best.score,
+      alt: second && second.score >= 2 && second.score >= best.score - 1 ? second.id : null
+    };
+  }
+
+  function matchTopic(query) {
+    return matchDetailed(query).topic;
+  }
+
+  /* ---------------------------------------------------------
+     PHASE PLANS — what the research actually supports, by phase.
+     Sources are named on the sheet; nothing here is a diagnosis.
+     --------------------------------------------------------- */
+  const PLAN = {
+    pre: {
+      key: 'pre',
+      label: 'Pre-period week',
+      sub: 'The 7 days before your period',
+      icon: 'i-leaf',
+      tone: 'warm',
+      why: 'Progesterone rises then falls. Bloating, tender breasts, cravings, headaches and a shorter fuse are the usual cluster — and food, sleep and movement measurably soften it.',
+      cards: [
+        {
+          title: 'Eat',
+          icon: 'i-leaf',
+          rows: [
+            ['Calcium is the best-studied one', 'Three servings a day — doodh, curd, paneer, chaach, or fortified soy. Calcium was the one supplement that helped in every trial that tested it, so the food version is worth doing first.'],
+            ['Six small meals, every 3 hours', 'Not three big ones. Steady blood sugar takes the edge off cravings and the shaky, irritable feeling.'],
+            ['Salt down for these days', 'Guidelines point at staying under about 2,300 mg sodium a day. Bloating is mostly water — extra salt, chips, packet soup and pickles hold more of it.'],
+            ['Caffeine under 2 cups, none after 4pm', 'Caffeine is linked with more tension and tender breasts. Chai counts.'],
+            ['Skip alcohol this week', 'NHS and MedlinePlus both say it plainly: alcohol in the premenstrual week deepens low mood and wrecks sleep.'],
+            ['Whole grains, dal, fruit, curd', 'And keep the fried/sugary snacks occasional — the crash afterwards is what feels like "PMS hunger".']
+          ]
+        },
+        {
+          title: 'Move',
+          icon: 'i-sparkle',
+          rows: [
+            ['150 minutes a week, spread out', 'Anything that raises your heart rate counts — walk, cycle, dance, swim. Regular beats heroic; the effect comes from the habit, not one workout.'],
+            ['Strength twice a week', 'Two short sessions protect sleep and mood, and they are easier in this phase than in the first days of bleeding.'],
+            ['Gentle when the body says so', 'Slow stretching, child\'s pose and a 4-in / 6-out breath are enough on a bad evening. The comfort timer can hold the time.']
+          ]
+        },
+        {
+          title: 'Steady the rest',
+          icon: 'i-heart',
+          rows: [
+            ['Sleep 7–9 hours, same bedtime', 'The single cheapest thing that helps PMS — and the first thing that slips.'],
+            ['Supplements: ask, do not self-dose', 'Reviews quote calcium ~1,200 mg, vitamin B6 50–100 mg and magnesium ~200–400 mg a day. Those are real figures from real trials, but they are not a prescription: ask a pharmacist, and never go above 100 mg of B6 long-term — high doses cause nerve tingling.'],
+            ['Log two cycles, then judge', 'Two or three cycles of logging is what turns "I feel awful every month" into a pattern a clinician can act on.']
+          ]
+        }
+      ],
+      flags: [
+        'Symptoms that wreck work or relationships for two weeks every month — ask about PMS/PMDD assessment',
+        'Low mood most days, or thoughts of harming yourself — talk to someone today, not next cycle',
+        'Numbness or tingling in hands or feet while taking a B6 supplement — stop and ask a pharmacist'
+      ],
+      sources: 'NHS · MedlinePlus · ACOG patient education · Nutrition Reviews 2024 systematic review of 31 trials'
+    },
+
+    period: {
+      key: 'period',
+      label: 'Period days',
+      sub: 'Day 1 until the bleeding settles',
+      icon: 'i-droplet',
+      tone: 'cool',
+      why: 'Iron and fluid loss, cramps from prostaglandins, and a lower pain threshold. Comfort first, then food and heat — medicines only with the pack in hand.',
+      cards: [
+        {
+          title: 'Eat',
+          icon: 'i-leaf',
+          rows: [
+            ['Iron, with vitamin C beside it', 'Dal, rajma, chana, palak and other dark greens, dates, gud, eggs, chicken, fish. Add lemon, amla, orange or tomato — vitamin C roughly doubles how much plant iron you absorb.'],
+            ['Water 2–3 litres', 'Losing blood and fluid with less water is what makes the head swim. Sip through the day, add ORS if you feel faint.'],
+            ['Warm and simple', 'Khichdi, soup, curd rice, fruit — the point is regular, warm and easy, not perfect.'],
+            ['Skip the heavy salt and the third coffee', 'Both make cramps and bloating feel sharper on these days.']
+          ]
+        },
+        {
+          title: 'Comfort',
+          icon: 'i-heart',
+          rows: [
+            ['Heat, 15–20 minutes', 'A heat pad or a warm shower on the lower belly works about as well as a mild painkiller for many people, and it stacks with one.'],
+            ['Lie down, knees bent', 'Takes pressure off the lower back. Child\'s pose if the floor is comfortable.'],
+            ['Breath: 4 in, 6 out', 'Ten rounds. It lowers the tension that makes cramps feel sharper — and it costs nothing.']
+          ]
+        }
+      ],
+      flags: [
+        'Soaking a pad or tampon every hour for 2 hours or more',
+        'Fainting, or a racing heart with breathlessness on stairs',
+        'Fever with pelvic pain, or pain that suddenly gets much worse',
+        'Bleeding for more than 7 days, or clots bigger than a rupee coin again and again'
+      ],
+      sources: 'NHS · MedlinePlus · ACOG patient education'
+    },
+
+    after: {
+      key: 'after',
+      label: 'The week after',
+      sub: 'Bleeding has stopped — rebuild',
+      icon: 'i-sparkle',
+      tone: 'fresh',
+      why: 'Oestrogen climbs, energy usually comes back. This is the week to rebuild iron stores and put the harder training in.',
+      cards: [
+        {
+          title: 'Eat',
+          icon: 'i-leaf',
+          rows: [
+            ['Rebuild iron', 'Keep dal, greens and a vitamin C source in the same meal for another week — iron stores refill slowly.'],
+            ['Protein at every meal', 'Eggs, curd, paneer, chana, fish. It is the week your body will use it best.'],
+            ['Calcium still matters', 'Two or three servings — it is easier to build the habit now than in the premenstrual week.']
+          ]
+        },
+        {
+          title: 'Move',
+          icon: 'i-sparkle',
+          rows: [
+            ['Put the hard sessions here', 'Strength, long walks, sport — this is the phase where the same effort feels easier.'],
+            ['Add one new thing', 'A class, a longer route, a heavier set. Small and repeatable beats a big plan you abandon.']
+          ]
+        },
+        {
+          title: 'Plan',
+          icon: 'i-cal',
+          rows: [
+            ['Book the awkward things now', 'Appointments, presentations, the conversations you are dreading — schedule them in this week, not the premenstrual one.'],
+            ['Log the basics', 'Two minutes: flow, pain, sleep, mood. Next cycle you will thank yourself for the comparison.']
+          ]
+        }
+      ],
+      flags: [
+        'Bleeding between periods, or after sex, more than once',
+        'Discharge with a strong smell or itching that does not settle',
+        'Pain in the week after that is getting worse each cycle'
+      ],
+      sources: 'NHS · MedlinePlus · ACOG patient education'
+    }
+  };
+
+  const PLAN_ORDER = ['pre', 'period', 'after'];
+
+  /* which plan matches a cycle phase from the engine */
+  function planFor(phase) {
+    if (phase === 'menstrual') return PLAN.period;
+    if (phase === 'luteal' || phase === 'late') return PLAN.pre;
+    return PLAN.after;
+  }
+
+  /* ---------------------------------------------------------
+     The pre-period reminder copy — one idea per nudge, no scare.
+     --------------------------------------------------------- */
+  const PRE_NOTES = [
+    { days: 7, body: 'Six small meals beat three big ones this week — and go easy on salt tonight.' },
+    { days: 5, body: 'Calcium today: doodh, curd, paneer or fortified soy. Best-studied help for these days.' },
+    { days: 3, body: 'Two cups of chai max, none after 4pm. Sleep 7–9 hours — it does more than any pill.' },
+    { days: 1, body: 'Heat pad out, iron-rich dinner tonight, water bottle filled. Easy one ahead.' }
+  ];
+
+  /* Follow-up chips offered after an answer — keeps the chat moving. */
+  const FOLLOWUPS = {
+    late: [['body', 'Body me kya ho raha hai?'], ['food', 'Kya khaun?'], ['care', 'Stress ke liye?']],
+    body: [['food', 'Pre-period me kya khaun?'], ['care', 'Neend ke liye?'], ['move', 'Exercise?']],
+    food: [['move', 'Exercise?'], ['care', 'Aur comfort?'], ['pain', 'Dard ho to?']],
+    move: [['food', 'Kya khaun?'], ['care', 'Sleep?'], ['pain', 'Dard ho to?']],
+    pain: [['bleed', 'Blood zyada?'], ['care', 'Comfort?'], ['food', 'Kya khaun?']],
+    bleed: [['pain', 'Dard bhi hai?'], ['food', 'Iron ke liye?'], ['during', 'Kuch ho jaye to?']],
+    during: [['pain', 'Dard?'], ['bleed', 'Bleeding?'], ['care', 'Comfort?']],
+    care: [['food', 'Kya khaun?'], ['move', 'Movement?'], ['body', 'Cycle phases?']]
+  };
 
   /* A short, warm opener for the reply, chosen by topic. */
   const OPENERS = {
@@ -259,7 +461,8 @@
   };
 
   global.FlowraGuide = {
-    TOPICS, SUGGESTIONS, matchTopic, normalise,
+    TOPICS, SUGGESTIONS, matchTopic, matchDetailed, normalise,
+    PLAN, PLAN_ORDER, planFor, PRE_NOTES, FOLLOWUPS,
     opener: (id) => OPENERS[id] || 'Here is what I know about that.',
     list: () => Object.keys(TOPICS).map((id) => ({ id, title: TOPICS[id].title, icon: TOPICS[id].icon }))
   };

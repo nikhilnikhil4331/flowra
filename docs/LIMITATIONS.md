@@ -20,6 +20,11 @@ Written to be accurate rather than flattering.
   as "only through a doctor" — never as something to buy.
 - Late periods are flagged as "late", measured from your last recorded start. If data is thin,
   the app says "not enough data" instead of inventing a number.
+- The phase plan repeats what public guidance says (NHS, MedlinePlus, ACOG patient education,
+  and a 2024 systematic review of 31 PMS nutrition trials) and names those sources on the sheet.
+  Where a figure is quoted — calcium ~1,200 mg, vitamin B6 50–100 mg, magnesium ~200–400 mg,
+  sodium under ~2,300 mg — it is a guideline figure from that literature, not a prescription,
+  and the B6 nerve-tingling caution is printed beside it.
 - If anything feels off, the app points to a clinician. Every consequential card repeats that
   it is not a diagnosis.
 

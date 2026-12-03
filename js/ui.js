@@ -566,6 +566,7 @@
       renderWeekStrip();
       feedback('mood');
       moodBurst(value);
+      if (value && global.FlowraBuddy && global.FlowraBuddy.react) global.FlowraBuddy.react('mood');
     });
   }
 
@@ -937,6 +938,8 @@
   function renderAll() {
     renderGreeting();
     renderLateCard();
+    renderPlanCard();
+    renderCarePlanList();
     renderWeekStrip();
     renderRing();
     renderMood();
@@ -1232,6 +1235,7 @@
         refreshReminderSchedule();
         renderSheetPeriod(S.periodAt(date, st.avgPeriod));
         haptic('save'); sound('period');
+        if (global.FlowraBuddy && global.FlowraBuddy.react) global.FlowraBuddy.react('period');
         toast('Period start recorded', {
           action: 'Undo',
           onAction: () => { S.update((s) => { s.periods = s.periods.filter((p) => p.start !== date); }); renderAll(); closeSheet(); }
@@ -1242,6 +1246,7 @@
         refreshReminderSchedule();
         renderSheetPeriod(S.periodAt(date, st.avgPeriod));
         feedback('save');
+        if (global.FlowraBuddy && global.FlowraBuddy.react) global.FlowraBuddy.react('saved');
         toast('Period end recorded');
       } else if (act === 'remove-period') {
         const snapshot = JSON.parse(JSON.stringify(S.get().periods));
@@ -1371,6 +1376,17 @@
           if (global.FlowraBuddy) global.FlowraBuddy.open('late');
           return;
         }
+        if (act === 'open-plan') { openPlan(); return; }
+        if (act === 'close-plan') { closePlan(); return; }
+        if (act === 'ask-plan') {
+          closePlan();
+          const topic = (planKey === 'period' ? 'pain' : planKey === 'after' ? 'move' : 'food');
+          if (global.FlowraBuddy) global.FlowraBuddy.open(topic);
+          return;
+        }
+        if (act === 'plan-tab') { renderPlan(t.getAttribute('data-plan')); return; }
+        if (act === 'care-plan') { closeCare(); openPlan(); return; }
+        if (act === 'open-plan-from-buddy') { openPlan(); return; }
         if (act === 'care-timer') { closeCare(); openTimer(); return; }
         if (act === 'close-timer') { closeTimer(); return; }
         if (act === 'timer-start') {
@@ -1588,15 +1604,153 @@
     if (close) close.focus({ preventScroll: true });
   }
 
+  /* =========================================================
+     PHASE PLAN — what to eat / do, from the researched copy
+     ========================================================= */
+  let planKey = null;
+  let planCloseTimer = null;
+
+  function planData(key) {
+    const G = global.FlowraGuide;
+    if (!G || !G.PLAN) return null;
+    return G.PLAN[key] || null;
+  }
+
+  /* which phase she is in, in the plan's own vocabulary */
+  function phaseKey() {
+    const info = infoFor(C.ymd(new Date()));
+    if (!info || !info.hasData) return null;
+    const G = global.FlowraGuide;
+    if (G && G.planFor) return G.planFor(info.phase).key;
+    if (info.recordedPeriod || info.phase === 'menstrual') return 'period';
+    if (info.phase === 'luteal' || info.isLate) return 'pre';
+    return 'after';
+  }
+
+  function daysToStart() {
+    const info = infoFor(C.ymd(new Date()));
+    if (!info || !info.hasData) return null;
+    return typeof info.daysToNextPeriod === 'number' ? info.daysToNextPeriod : null;
+  }
+
+  /* the four pre-period nudges, previewed in settings */
+  function renderCarePlanList() {
+    const list = $('#carePlanList');
+    if (!list) return;
+    const G = global.FlowraGuide;
+    if (!G || !G.PRE_NOTES) { list.innerHTML = ''; return; }
+    list.innerHTML = G.PRE_NOTES.map((n) =>
+      `<li><b>−${n.days} d</b><span>${escapeHtml(n.body)}</span></li>`).join('');
+  }
+
+  function renderPlanCard() {
+    const card = $('#planCard');
+    if (!card) return;
+    const key = phaseKey();
+    const plan = key && planData(key);
+    if (!plan) { card.hidden = true; return; }
+    card.hidden = false;
+    card.dataset.tone = plan.tone || '';
+    const title = $('#planTitle');
+    if (title) title.textContent = plan.label;
+    const sub = $('#planSub');
+    if (sub) sub.textContent = plan.cards[0].rows[0][0] + ' · ' + plan.cards[0].rows[1][0];
+    const ico = $('#planIco');
+    if (ico) ico.innerHTML = `<svg width="18" height="18"><use href="#${plan.icon}"/></svg>`;
+    const days = $('#planDays');
+    if (days) {
+      const d = daysToStart();
+      if (key === 'pre' && d != null && d > 0) days.textContent = `${d} d left`;
+      else if (key === 'period') days.textContent = 'day ' + (infoFor(C.ymd(new Date())).cycleDay || 1);
+      else days.textContent = 'now';
+    }
+    const line = $('#helloBuddyLine');
+    if (line) {
+      const info = infoFor(C.ymd(new Date()));
+      line.textContent = info && info.hasData ? `day ${info.cycleDay} · ask me` : 'ask me anything';
+    }
+  }
+
+  function renderPlan(key) {
+    const body = $('#planBody');
+    if (!body) return;
+    const chosen = key || planKey || phaseKey() || 'pre';
+    planKey = chosen;
+    const plan = planData(chosen);
+    if (!plan) return;
+    const tabs = $('#planTabs');
+    if (tabs) {
+      const order = (global.FlowraGuide && global.FlowraGuide.PLAN_ORDER) || ['pre', 'period', 'after'];
+      tabs.innerHTML = order.map((k) => {
+        const p = planData(k);
+        return `<button class="plan-tab ${k === chosen ? 'is-on' : ''}" data-act="plan-tab" data-plan="${k}" role="tab" aria-selected="${k === chosen}">${escapeHtml(p.label)}</button>`;
+      }).join('');
+    }
+    const title = $('#planSheetTitle');
+    if (title) title.textContent = plan.cards ? plan.label : '';
+    const sub = $('#planSheetSub');
+    if (sub) sub.textContent = plan.sub || '';
+    body.innerHTML = `<p class="plan-why">${escapeHtml(plan.why || '')}</p>` +
+      plan.cards.map((card) => `
+        <div class="plan-block">
+          <p class="plan-block-head"><svg width="12" height="12"><use href="#${card.icon}"/></svg>${escapeHtml(card.title)}</p>
+          ${card.rows.map((row, i) => `
+            <div class="plan-row">
+              <span class="plan-num">${i + 1}</span>
+              <div><strong>${escapeHtml(row[0])}</strong><p>${escapeHtml(row[1])}</p></div>
+            </div>`).join('')}
+        </div>`).join('') +
+      ((plan.flags && plan.flags.length) ? `<div class="plan-block plan-flags">
+        <strong>Get seen for this</strong>
+        <ul>${plan.flags.map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
+      </div>` : '');
+    const foot = $('#planSources');
+    if (foot) foot.textContent = plan.sources ? `General information, not a diagnosis · ${plan.sources}` : '';
+  }
+
+  function openPlan(key) {
+    const el = $('#plan');
+    if (!el) return;
+    if (planCloseTimer) { clearTimeout(planCloseTimer); planCloseTimer = null; }
+    renderPlan(key || phaseKey() || 'pre');
+    view.lastFocus = document.activeElement;
+    el.hidden = false;
+    const appEl = $('#app');
+    if (appEl) appEl.setAttribute('inert', '');
+    requestAnimationFrame(() => el.classList.add('is-open'));
+    document.body.style.overflow = 'hidden';
+    feedback('open');
+    const close = el.querySelector('.sheet-close');
+    if (close) close.focus({ preventScroll: true });
+  }
+
+  function closePlan() {
+    const el = $('#plan');
+    if (!el) return;
+    if (el.classList.contains('is-open')) feedback('close');
+    el.classList.remove('is-open');
+    const appEl = $('#app');
+    if (appEl) appEl.removeAttribute('inert');
+    document.body.style.overflow = '';
+    planCloseTimer && clearTimeout(planCloseTimer);
+    planCloseTimer = setTimeout(() => { el.hidden = true; planCloseTimer = null; }, 300);
+  }
+
+  function planOpen() {
+    const el = $('#plan');
+    return !!(el && !el.hidden && el.classList.contains('is-open'));
+  }
+
   /* One entry point for a system back press: the topmost layer closes first,
      then navigation, then the app itself. Returns true when something closed. */
   function closeTopLayer() {
+    const timerSheet = $('#timer');
+    if (timerSheet && !timerSheet.hidden && timerSheet.classList.contains('is-open')) { closeTimer(); return true; }
+    if (planOpen()) { closePlan(); return true; }
     if (global.FlowraBuddy && global.FlowraBuddy.isOpen && global.FlowraBuddy.isOpen()) {
       global.FlowraBuddy.close();
       return true;
     }
-    const timerSheet = $('#timer');
-    if (timerSheet && !timerSheet.hidden && timerSheet.classList.contains('is-open')) { closeTimer(); return true; }
     const care = $('#care');
     if (care && !care.hidden && care.classList.contains('is-open')) { closeCare(); return true; }
     if (els.sheet && els.sheet.classList.contains('is-open')) { closeSheet(); return true; }
@@ -1765,6 +1919,7 @@
     timerRender();
     feedback('timer');
     sound('timer');
+    if (global.FlowraBuddy && global.FlowraBuddy.react) global.FlowraBuddy.react('timer');
     toast('Timer done — take your time', { duration: 5000 });
     if (navigator.vibrate) { try { navigator.vibrate([40, 80, 40, 80, 120]); } catch (e) { /* ignore */ } }
   }
@@ -1991,6 +2146,8 @@
   const NOTE_DAILY_ID = 1001;
   const NOTE_CYCLE_BASE = 2000;          // 2000..2011 = upcoming-date nudges
   const NOTE_CYCLE_SLOTS = 12;
+  const NOTE_PLAN_BASE = 2200;           // 2200..2203 = the pre-period week nudges
+  const NOTE_PLAN_SLOTS = 4;
 
   function reminderClock() {
     const h = Number(profile().reminderHour);
@@ -2074,6 +2231,7 @@
     if (!LN) return;
     const ids = [];
     for (let i = 0; i <= NOTE_CYCLE_SLOTS; i++) ids.push(NOTE_CYCLE_BASE + i);
+    for (let i = 0; i < NOTE_PLAN_SLOTS; i++) ids.push(NOTE_PLAN_BASE + i);
     cancelNative(ids);
     if (!on || profile().notifications !== true) return;
 
@@ -2108,6 +2266,25 @@
           schedule: { at, allowWhileIdle: true }
         });
       }
+    }
+
+    // the four pre-period nudges: −7, −5, −3 and −1 days before the estimated start
+    const nextStart = upcomingReminders(1)[0];
+    const G = global.FlowraGuide;
+    if (nextStart && G && G.PRE_NOTES) {
+      const parts = nextStart.date.split('-').map(Number);
+      G.PRE_NOTES.forEach((n, i) => {
+        const at = new Date(parts[0], parts[1] - 1, parts[2] - n.days, hour, minute, 0);
+        if (at.getTime() < now + 60000) return;
+        notes.push({
+          id: NOTE_PLAN_BASE + i,
+          title: 'Flowra',
+          body: n.body,
+          smallIcon: 'ic_stat_flowra',
+          iconColor: '#EA0A6D',
+          schedule: { at, allowWhileIdle: true }
+        });
+      });
     }
 
     scheduleNative(notes);
@@ -2299,7 +2476,7 @@
     view, MOODS, FLOW, SYMPTOMS, renderRing, renderCalendar,
     openCare, closeCare, closeTopLayer, sound, haptic, feedback, renderFaces, renderMoodPreview, renderMood,
     openTimer, closeTimer, bindTimer, timerStart, timerPause, timerReset, timerRender, timer,
-    renderLateCard,
+    renderLateCard, renderPlanCard, renderPlan, openPlan, closePlan, planOpen, phaseKey, renderCarePlanList,
     pushNotification, renderNotifyStatus, refreshNativePermission, scheduleNativeDaily,
     scheduleNativeReminders, refreshReminderSchedule, renderReminderPlan, reminderClock, upcomingReminders
   };
