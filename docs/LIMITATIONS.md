@@ -24,7 +24,7 @@ Written to be accurate rather than flattering.
 | Local account (email + password) | Working, on-device only |
 | Cloud sync | **Not implemented.** No Supabase project is wired in; the store is local-first and single-device. |
 | Password recovery | **Not possible** by design — no server, so the login screen says so instead of faking an email |
-| Push notifications | **Not implemented.** Reminders appear in-app when a period is predicted, because reliable background notifications need a push server. Permission is requested but not used to schedule anything behind your back. |
+| Push notifications | **No server, by design.** The web build shows reminders in-page; the Android build schedules them locally (a daily nudge at your chosen time, plus day-before and day-of notes for the next three estimated cycles) so they fire with the app closed. Nothing is sent to a push service, and no preview ever names a cycle. |
 | App lock / PIN | **Not implemented.** It is not offered as a dead toggle. |
 | Language switch | English only. The Settings row states this rather than shipping an empty picker. |
 | Routines, focus timer, journal | Live in the preserved `life.html` (Settings → Life & routines), not merged into the new app |
@@ -36,7 +36,7 @@ Written to be accurate rather than flattering.
   hosts that serve one. All layout verification was static (tokens, structure,
   computed contrast, DOM behaviour). Visual comparison against reference 02 still
   needs a human eye or a CI job with Playwright.
-- **jsdom is not a browser.** The 168 UI checks prove wiring, state, rendering and
+- **jsdom is not a browser.** The 201 UI checks prove wiring, state, rendering and
   navigation (including real `history.back()` traversal), not
   pixel output. jsdom does not implement layout, so "does it overflow" is checked by
   reasoning and CSS rules, not measurement.

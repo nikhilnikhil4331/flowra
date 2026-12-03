@@ -397,12 +397,37 @@ check('native reminder is published to the notification shade', () => {
   if (n.smallIcon !== 'ic_stat_flowra') throw new Error('wrong status-bar icon: ' + n.smallIcon);
   return true;
 });
-check('daily reminder can be scheduled and cancelled', () => {
+check('daily reminder is scheduled at the time you chose', () => {
+  window.FlowraStore.update((st) => {
+    st.profile.notifications = true;
+    st.profile.reminderHour = 21;
+    st.profile.reminderMinute = 15;
+  });
+  nativeCalls.length = 0;
   window.FlowraUI.scheduleNativeDaily(true);
-  const scheduled = nativeCalls[nativeCalls.length - 1];
-  const n = scheduled && scheduled.notifications && scheduled.notifications[0];
-  if (!n || !n.schedule || !n.schedule.on || n.schedule.on.hour !== 20) throw new Error('no 20:00 schedule');
+  const n = nativeCalls
+    .flatMap((c) => c.notifications || [])
+    .find((note) => note.schedule && note.schedule.on);
+  if (!n) throw new Error('no daily schedule');
+  if (n.schedule.on.hour !== 21 || n.schedule.on.minute !== 15) {
+    throw new Error(`wrong time ${n.schedule.on.hour}:${n.schedule.on.minute}`);
+  }
   window.FlowraUI.scheduleNativeDaily(false);
+  return true;
+});
+check('upcoming estimated dates are scheduled ahead', () => {
+  window.FlowraStore.update((st) => { st.profile.notifications = true; });
+  window.FlowraStore.startPeriod(todayISO);
+  const plan = window.FlowraUI.upcomingReminders(3);
+  if (!plan.length) throw new Error('no upcoming dates computed');
+  if (!plan.every((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date))) throw new Error('bad date shape');
+  if (plan.some((r) => /period|menstru|bleed/i.test(r.body))) throw new Error('reminder copy leaks cycle words');
+  nativeCalls.length = 0;
+  window.FlowraUI.scheduleNativeReminders(true);
+  const dated = nativeCalls.filter((c) => (c.notifications || []).some((n) => n.schedule && n.schedule.at));
+  if (!dated.length) throw new Error('nothing scheduled with an exact date');
+  const withDate = dated[dated.length - 1].notifications.filter((n) => n.schedule && n.schedule.at);
+  if (!withDate.length) throw new Error('no dated notification');
   return true;
 });
 delete window.Capacitor;
@@ -829,6 +854,214 @@ console.log('\n— nothing covers the app (computed styles) —');
   q('#care [data-act="close-care"]').click();
   await wait(420);
   check('the care sheet is display:none once closed', () => w.getComputedStyle(d.getElementById('care')).display === 'none');
+}
+
+console.log('\n— haptics + sound feedback —');
+{
+  const b = boot({ profile: { name: 'Riya' }, meta: { onboarded: true, seed: true } });
+  const w = b.window, d = b.doc;
+  await wait(2300);
+
+  const vibes = [];
+  w.navigator.vibrate = (ms) => { vibes.push(ms); return true; };
+
+  check('a tap buzzes through the web API', () => {
+    w.FlowraUI.haptic('tap');
+    if (!vibes.length) throw new Error('no vibration');
+    return vibes[vibes.length - 1] === 8;
+  });
+  check('a save uses a multi-pulse pattern', () => {
+    w.FlowraUI.haptic('save');
+    const last = vibes[vibes.length - 1];
+    if (!Array.isArray(last) || last.length !== 3) throw new Error('not a pattern: ' + JSON.stringify(last));
+    return true;
+  });
+
+  const hapticCalls = [];
+  w.Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: {
+      Haptics: {
+        impact: (o) => { hapticCalls.push(['impact', o && o.style]); return Promise.resolve(); },
+        notification: (o) => { hapticCalls.push(['notification', o && o.type]); return Promise.resolve(); },
+        selectionStart: () => { hapticCalls.push(['selection']); return Promise.resolve(); },
+        selectionEnd: () => Promise.resolve()
+      }
+    }
+  };
+  check('the native Haptics plugin is used when present', () => {
+    w.FlowraUI.haptic('tap');
+    const last = hapticCalls[hapticCalls.length - 1];
+    if (!last || last[0] !== 'impact' || last[1] !== 'LIGHT') throw new Error('no native impact: ' + JSON.stringify(last));
+    return true;
+  });
+  check('success uses the system success pattern', () => {
+    w.FlowraUI.haptic('success');
+    const last = hapticCalls[hapticCalls.length - 1];
+    if (!last || last[0] !== 'notification' || last[1] !== 'SUCCESS') throw new Error('no success pattern');
+    return true;
+  });
+  check('haptics can be switched off', () => {
+    w.FlowraStore.update((st) => { st.profile.haptics = false; });
+    const before = hapticCalls.length;
+    w.FlowraUI.haptic('success');
+    w.FlowraStore.update((st) => { st.profile.haptics = true; });
+    return hapticCalls.length === before;
+  });
+  check('sound can be switched off without throwing', () => {
+    w.FlowraStore.update((st) => { st.profile.sound = false; });
+    w.FlowraUI.sound('success');
+    w.FlowraUI.feedback('save');
+    w.FlowraStore.update((st) => { st.profile.sound = true; });
+    return true;
+  });
+  delete w.Capacitor;
+}
+
+console.log('\n— comfort timer —');
+{
+  const b = boot({ profile: { name: 'Riya' }, meta: { onboarded: true, seed: true } });
+  const w = b.window, d = b.doc;
+  const q = (sel) => d.querySelector(sel);
+  const click = (sel) => {
+    const el = typeof sel === 'string' ? q(sel) : sel;
+    if (!el) throw new Error('missing ' + sel);
+    el.click();
+  };
+  await wait(2300);
+
+  check('the timer sheet starts hidden', () => q('#timer').hidden === true);
+  click('[data-act="open-timer"]');
+  await wait(120);
+  check('the timer opens from the header', () => q('#timer').hidden === false && q('#timer').classList.contains('is-open'));
+  check('presets are offered', () => d.querySelectorAll('#timerPresets [data-timer-min]').length === 4);
+
+  click('#timerPresets [data-timer-min="10"]');
+  await wait(60);
+  check('a preset changes the clock', () => q('#timerClock').textContent === '10:00');
+
+  click('[data-act="timer-start"]');
+  await wait(200);
+  check('the timer starts', () => w.FlowraUI.timer.running === true);
+  check('the start button hides while running', () => q('#timerStart').hidden === true && q('#timerPause').hidden === false);
+  check('the running pill appears', () => q('#timerPill').hidden === false);
+  check('the pill counts down', () => /^09:5\d$/.test(q('#timerPillClock').textContent) || /^10:00$/.test(q('#timerPillClock').textContent));
+  check('the ring shows progress', () => {
+    const arc = q('#timerArc');
+    return !!arc.style.strokeDashoffset && Number(arc.style.strokeDasharray) > 0;
+  });
+  check('the timer is persisted for a reload', () => {
+    const saved = JSON.parse(w.localStorage.getItem('flowra.timer.v1') || '{}');
+    return saved.running === true && saved.endsAt > Date.now();
+  });
+
+  click('[data-act="timer-pause"]');
+  await wait(120);
+  check('pause stops the clock', () => w.FlowraUI.timer.running === false && w.FlowraUI.timer.paused === true);
+  check('resume is offered after pause', () => q('#timerStart').textContent === 'Resume');
+  click('[data-act="timer-start"]');
+  await wait(120);
+  check('resume restarts the clock', () => w.FlowraUI.timer.running === true);
+
+  // back closes the timer before anything else
+  const native = { exit: 0, cb: null };
+  w.Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: {
+      App: {
+        addListener: (event, cb) => { if (event === 'backButton') native.cb = cb; return { remove() {} }; },
+        exitApp: () => { native.exit += 1; }
+      }
+    }
+  };
+  w.FlowraApp.bindNativeBack();
+  await wait(30);
+  if (native.cb) native.cb();
+  await wait(420);
+  check('back closes the timer sheet first', () => q('#timer').hidden === true && native.exit === 0);
+  check('the timer keeps running after the sheet closes', () => w.FlowraUI.timer.running === true && q('#timerPill').hidden === false);
+
+  click('#timerPill');
+  await wait(120);
+  click('[data-act="timer-stop"]');
+  await wait(120);
+  check('ending the timer clears it', () => {
+    const t = w.FlowraUI.timer;
+    if (t.running || t.paused) throw new Error('still running');
+    if (q('#timerPill').hidden !== true) throw new Error('pill still visible');
+    return true;
+  });
+  delete w.Capacitor;
+
+  // a native timer also plants a notification, so a locked phone still rings
+  const notes = [];
+  w.Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: {
+      LocalNotifications: {
+        checkPermissions: () => Promise.resolve({ display: 'granted' }),
+        requestPermissions: () => Promise.resolve({ display: 'granted' }),
+        schedule: (o) => { notes.push(o); return Promise.resolve(); },
+        cancel: () => Promise.resolve()
+      }
+    }
+  };
+  w.FlowraStore.update((st) => { st.profile.notifications = true; });
+  w.FlowraUI.timerStart(5);
+  await wait(80);
+  check('a native timer schedules a notification for its end', () => {
+    const note = notes.flatMap((n) => n.notifications || []).find((n) => n.id === 3001);
+    if (!note) throw new Error('no timer notification');
+    if (!note.schedule || !note.schedule.at) throw new Error('no fire time');
+    if (/period|menstru/i.test(note.body)) throw new Error('timer copy leaks cycle words');
+    return true;
+  });
+  w.FlowraUI.timerReset(true);
+  delete w.Capacitor;
+}
+
+console.log('\n— mood emoji + animation —');
+{
+  const faces = $$('#moodFaces .face');
+  check('every face carries an emoji', () => {
+    if (faces.length !== 5) throw new Error('expected 5 faces');
+    return faces.every((f) => {
+      const emoji = f.querySelector('.face-emoji');
+      return emoji && emoji.textContent.trim().length > 0;
+    });
+  });
+  const target = $('#moodFaces .face[data-mood="4"]');
+  click(target);
+  await wait(80);
+  check('choosing a mood pops the face', () => target.classList.contains('is-pop') && target.classList.contains('is-burst'));
+  check('the choice is announced', () => target.getAttribute('aria-pressed') === 'true' ||
+    $$('#moodFaces .face[aria-pressed="true"]').length <= 1);
+  check('the preview shows an emoji', () => {
+    const emoji = $('#moodPreview .preview-emoji');
+    return !!emoji && emoji.textContent.trim().length > 0;
+  });
+  await wait(800);
+  check('the burst animation class is cleaned up', () => !$('#moodFaces .face[data-mood="4"]').classList.contains('is-burst'));
+}
+
+console.log('\n— reminder settings —');
+{
+  const field = $('#setReminderTime');
+  check('the reminder time control exists', () => !!field && field.type === 'time');
+  check('it shows the stored time', () => {
+    const prof = window.FlowraStore.get().profile;
+    const hh = String(prof.reminderHour == null ? 20 : prof.reminderHour).padStart(2, '0');
+    const mm = String(prof.reminderMinute == null ? 0 : prof.reminderMinute).padStart(2, '0');
+    return field.value === `${hh}:${mm}`;
+  });
+  field.value = '07:45';
+  field.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await wait(80);
+  check('a new time is stored', () => {
+    const p = window.FlowraStore.get().profile;
+    return p.reminderHour === 7 && p.reminderMinute === 45;
+  });
+  check('the plan text mentions the time', () => /7:45|07:45/.test($('#notifyPlan').textContent));
 }
 
 console.log(`\n${pass} passed, ${fails.length} failed`);

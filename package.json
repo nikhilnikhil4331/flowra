@@ -1,8 +1,8 @@
 {
   "name": "flowra",
-  "version": "2.2.2",
+  "version": "2.3.0",
   "private": true,
-  "description": "Flowra \u2014 a calm, private, local-first cycle tracker. Neumorphic PWA, no server, no account required.",
+  "description": "Flowra — a calm, private, local-first cycle tracker. Neumorphic PWA, no server, no account required.",
   "homepage": "https://github.com/nikhilnikhil4331/flowra#readme",
   "repository": {
     "type": "git",
@@ -42,6 +42,7 @@
   "dependencies": {
     "@capacitor/android": "^7.6.11",
     "@capacitor/core": "^7.6.11",
+    "@capacitor/haptics": "^7.0.5",
     "@capacitor/local-notifications": "^7.0.7"
   }
 }

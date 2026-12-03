@@ -4,6 +4,39 @@ All notable changes to Flowra are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] — 2026-12-01
+
+Feel. Haptics, sound, a comfort timer, animated mood emoji and reminders that actually
+know which dates are coming — all inside the Android build.
+
+### Added
+- **Comfort timer.** A neumorphic countdown (5 / 10 / 15 / 20 minutes) for a heat pad,
+  breathing or lying down: progress ring, start / pause / resume / end, a live pill above
+  the tab bar, and a clock in the page title. It survives tab switches and a reload, and
+  it plants a local notification for the end time — so a locked phone still rings and
+  buzzes. Reachable from the header clock icon and from the care guide.
+- **A feedback vocabulary.** One `feedback()` call drives both haptics and sound:
+  `tap`, `toggle`, `select`, `open`, `close`, `save`, `success`, `warn`, `tick`, `timer`,
+  `mood`. Wired through tabs, sheets, chips, switches, saves, period actions and the
+  timer. Native shells use `@capacitor/haptics` (real LIGHT/MEDIUM/HEAVY impacts and the
+  system SUCCESS/WARNING patterns); the browser falls back to the Vibration API.
+- **Richer UI sounds.** Short arpeggios for save/success, a two-tone end chime for the
+  timer, a soft click per tap, a lighter tick for the last three minutes. Everything still
+  respects the Sound switch and never autoplays.
+- **Animated mood emoji.** Every mood now carries an emoji (😊 🙂 😐 😕 😔). Picking one
+  bounces the face, floats the emoji up and fades it out, and the sheet preview pops the
+  emoji in beside the label. Faces expose `aria-pressed`.
+- **Reminders with a real schedule.** A reminder-time picker (default 20:00) plus
+  day-before and day-of nudges for the next three estimated cycle starts, scheduled
+  through `@capacitor/local-notifications` and re-scheduled whenever a period or a day is
+  logged. The plan line in Settings says exactly when the next one lands. Copy stays
+  boring on purpose: nothing in a preview names a cycle.
+
+### Notes
+- 201 checks now (haptics fallbacks, the native Haptics bridge, the whole timer flow,
+  mood emoji, reminder scheduling and the time picker).
+- The APK gains the `@capacitor/haptics` plugin; the debug build installs over 2.2.x.
+
 ## [2.2.2] — 2026-12-01
 
 **The white screen after onboarding.** This was the real bug behind most of the

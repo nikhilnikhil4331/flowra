@@ -5,7 +5,7 @@ record kept on your own device — no account, no server, no tracking.
 
 [![CI](https://github.com/nikhilnikhil4331/flowra/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nikhilnikhil4331/flowra/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3B3B33.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.2.2-EA0A6D.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.3.0-EA0A6D.svg)](CHANGELOG.md)
 [![Installable PWA](https://img.shields.io/badge/PWA-installable-F0F0F2.svg)](manifest.webmanifest)
 
 ![Flowra screens](shots/flowra-ui-board.png)
@@ -29,8 +29,17 @@ linked from *Settings → Life & routines*.
 - **Insights** — averages, variation and cycle history, only from what you recorded.
 - **Care guide** — what helps on a heavy-pain or heavy-bleeding day, plus the red flags
   that mean "see someone". Comfort information, never a diagnosis.
-- **Feel** — soft neumorphic surfaces, tones and haptics on logging (both optional), and
-  five animated mood faces drawn as inline SVG — no GIFs, no image requests.
+- **Comfort timer** — a 5/10/15/20-minute countdown for a heat pad, breathing or resting.
+  Progress ring, pause/resume, a live pill above the tab bar, a clock in the page title,
+  and a phone notification at the end so a locked screen still rings.
+- **Feel** — soft neumorphic surfaces; one feedback vocabulary for sound *and* haptics
+  (`tap`, `toggle`, `save`, `success`, `warn`, `tick`, `timer`…), both switchable. Native
+  builds use `@capacitor/haptics` for real LIGHT/MEDIUM/HEAVY impacts and the system
+  success/warning patterns; the browser falls back to the Vibration API.
+- **Mood** — five animated faces drawn as inline SVG plus an emoji each (😊 🙂 😐 😕 😔)
+  that bounces and floats up when you pick one. No GIFs, no image requests.
+- **Reminders** — a time you choose, a nudge the evening before and on the day of the next
+  three estimated cycle starts, scheduled through the OS. Previews never say what it is.
 
 ## Install it on a phone
 
@@ -95,7 +104,7 @@ CI builds the APK on every push that touches the app and attaches it to releases
 npm test              # 19 cycle-engine tests, zero dependencies
 npm run lint:css      # balanced CSS, no orphan declarations
 npm install           # jsdom, only for the DOM test (Node 22.22+)
-npm run test:dom      # 168 checks against the real markup
+npm run test:dom      # 201 checks against the real markup
 npm run check         # all three
 ```
 
@@ -144,7 +153,7 @@ flowra/
 │   └── app.js               legacy logic for life.html
 ├── tests/cycle.test.mjs     19 engine tests (node --test, no dependencies)
 ├── tools/
-│   ├── smoke-dom.mjs        168-check DOM smoke test (needs jsdom)
+│   ├── smoke-dom.mjs        201-check DOM smoke test (needs jsdom)
 │   ├── build-www.mjs        builds www/ for the Android shell + syncs the version
 │   ├── make-android-assets.py  launcher icons, splash screens, status-bar icon
 │   ├── css-check.mjs        structural CSS check
