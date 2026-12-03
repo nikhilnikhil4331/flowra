@@ -1,4 +1,40 @@
 /* ============================================================
+   FLOWRA — fonts, bundled
+   The installable app must not depend on a third-party font CDN:
+   the same woff2 files ship with the PWA and inside the APK.
+   ============================================================ */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/inter-latin-var.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215,
+    U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 300 600;
+  font-display: swap;
+  src: url("../fonts/fraunces-latin-var.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215,
+    U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: italic;
+  font-weight: 300 600;
+  font-display: swap;
+  src: url("../fonts/fraunces-latin-var-italic.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215,
+    U+FEFF, U+FFFD;
+}
+
+/* ============================================================
    FLOWRA — design tokens
    Light-only neumorphic surfaces, editorial palette, type
    ============================================================ */
@@ -82,6 +118,8 @@ html {
   -webkit-text-size-adjust: 100%;
   /* an installed app should never reload itself on a downward flick */
   overscroll-behavior-y: none;
+  /* no 300 ms double-tap zoom delay on touch screens; pinch still works */
+  touch-action: manipulation;
 }
 
 body {
@@ -98,6 +136,12 @@ body {
 
 button, input, textarea, select { font: inherit; color: inherit; }
 button { background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* long-pressing a control inside an installed app should not offer "copy text" */
+button, [role="button"], .tab, .chip, .btn-ed, .btn-wide, .switch, .seg, .ed-skip {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 ul, ol { list-style: none; padding: 0; }
 svg { display: block; }
 img { max-width: 100%; display: block; }

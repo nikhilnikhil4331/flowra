@@ -36,7 +36,7 @@ Written to be accurate rather than flattering.
   hosts that serve one. All layout verification was static (tokens, structure,
   computed contrast, DOM behaviour). Visual comparison against reference 02 still
   needs a human eye or a CI job with Playwright.
-- **jsdom is not a browser.** The 140 UI checks prove wiring, state, rendering and
+- **jsdom is not a browser.** The 158 UI checks prove wiring, state, rendering and
   navigation (including real `history.back()` traversal), not
   pixel output. jsdom does not implement layout, so "does it overflow" is checked by
   reasoning and CSS rules, not measurement.

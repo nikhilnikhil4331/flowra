@@ -53,6 +53,17 @@
   function load() {
     const data = read();
     state = data ? merge(defaults(), data) : defaults();
+    // A profile that already has records must never be sent back through
+    // onboarding just because the flag went missing (older build, restored
+    // storage, interrupted save). Data is the stronger signal.
+    if (!state.meta.onboarded) {
+      const hasData = state.periods.length > 0 ||
+        !!state.account ||
+        Object.keys(state.moods || {}).length > 0 ||
+        Object.keys(state.flow || {}).length > 0 ||
+        state.meta.seed === true;
+      if (hasData) { state.meta.onboarded = true; save(); }
+    }
     // legacy Flowra v1 data is never touched — it stays for life.html
     if (!data && localStorage.getItem(LEGACY_KEY)) {
       state.meta.legacyFound = true;
@@ -193,8 +204,59 @@
     };
   }
 
+  function isNativeShell() {
+    const cap = global.Capacitor;
+    if (!cap) return false;
+    try {
+      if (typeof cap.isNativePlatform === 'function') return !!cap.isNativePlatform();
+      if (typeof cap.getPlatform === 'function') return cap.getPlatform() !== 'web';
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
+  /* Copying beats a silent failure: an Android WebView has no download handler,
+     so an <a download> tap does nothing at all on the phone. */
+  function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).then(() => true).catch(() => legacyCopy(text));
+      }
+    } catch (e) { /* fall through */ }
+    return Promise.resolve(legacyCopy(text));
+  }
+
+  function legacyCopy(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand && document.execCommand('copy');
+      ta.remove();
+      return !!ok;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /* Returns 'download' | 'clipboard' | false so the caller can say what happened. */
   function exportFile() {
-    const blob = new Blob([JSON.stringify(exportData(), null, 2)], { type: 'application/json' });
+    const json = JSON.stringify(exportData(), null, 2);
+    if (isNativeShell()) {
+      copyText(json).then((ok) => {
+        if (global.FlowraUI && global.FlowraUI.toast) {
+          global.FlowraUI.toast(ok
+            ? 'Export copied — paste it into notes, mail or a file'
+            : 'Export could not be copied on this device');
+        }
+      });
+      return 'clipboard';
+    }
+    const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -203,6 +265,7 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return 'download';
   }
 
   function importData(json) {
@@ -290,7 +353,7 @@
     applyTheme,
     setMood, setFlow, toggleSymptom, setNote,
     startPeriod, endPeriod, removePeriodFor, periodAt,
-    exportData, exportFile, importData,
+    exportData, exportFile, importData, copyText, isNativeShell,
     createAccount, verifyAccount,
     seedExample, uid
   };
