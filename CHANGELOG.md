@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.10.0] — 2026-12-04
+
+Starting page + Body — premium clean (user asked: starting page not updated, Body not rearranged).
+
+### Added
+- **Starting page premium (v2.10).** Editorial mesh gradient (hotpink 7% + sage 8% on cream), floating collage 6s, disc gradient peach→cream + shadow, title `em` gradient, auth card 24px neumorphic + hero stack 28px with glass figcaption, dots 8px + pink btn shadow.
+
+### Changed
+- **Body clean re-arrange — truly premium.** Hero `w-card` 24px + divider, `w-head` flex + BMI pill 16px, `w-visual` 112px+1fr (figure 104×162 radial bg + border, spark card 62px), `w-form` 44px neumorphic, section cards `macro/suggest/history` 22px with header dividers + dashed notes, `meals-head` 18px + empty dashed, notify blur, responsive 360/560.
+
+### Notes
+- 426 DOM checks pass; `css-check` clean.
+
 ## [2.9.1] — 2026-12-04
 
 Download ready — GitHub Release se direct install.
