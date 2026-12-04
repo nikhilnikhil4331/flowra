@@ -1,20 +1,19 @@
 # Changelog
 
-## [2.11.0] — 2026-12-04
+## [2.10.1] — 2026-12-04
 
-20–30 MB premium — elements, animations, functions, effects (user asked: ise 20-30 MB ka banao).
+Body figure real + eye-pleasing rearrange + graph (user: body har jagah mat dalo, size wapas, figure real generate karke select, content rearrange eye pleasing, graph add).
 
 ### Added
-- **Elements:** 6 premium heroes (3000×4000 plasma-tinted 1.1–2.4 MB each: peach/cream/blush/sage/almond/morning) + 4 extra (hero-10–13) + 2 buddy premium (Momo/Pea 1.4/0.75 MB) + 2 textures (paper/linen 1.1M/0.47M) — `img/` 21 MB, `www` 47 files 24 MB (was 13 MB).
-- **Animations:** `css/premium-effects.css` 89KB (160 shimmer/float/glow variants, glass hover, heroKen+Breathe, figGlow, pageIn) + `js/vendor-gsap.min.js` 73KB GSAP + `js/premium.js` 208KB (heroParallax, collageShimmer, morphBody spring, particleField canvas 18 dots, premiumToast, celebrate confetti 24, pageTransitions, cardShimmer, easings lut, 40 buddy presets, 40 foodMeta).
-- **Functions:** `FlowraPremium` 10+ functions — heroParallax (mouse tilt + 4.2s cross-fade), particleField (Body spark canvas), premiumToast/shimmer, celebrate(x,y), morphBody, cardShimmer (pointer mx/my), onboardingProgress, splashVariants.
-- **Effects:** 6 hero carousel (was 3) with glass figcaption + heroDots 6, Body `w-card` texture-paper overlay + `auth-hero-stack` linen, buddy glow, shimmer on cards, audio `premium-chime.mp3` + `celebrate.mp3` 1 MB each (ID3), `tools/build-www.mjs` now copies `audio/`.
+- **Body figure real premium (user selected mix).** Generated 2 options (A soft watercolor blush peach 600×600 15KB, B athletic sage 500×769 19KB) — `img/body-figure-a.jpg` + `b.jpg`. `index.html` figure now `<div class=fig-stage><img id=figImgA/B>` mix: `mix` = A for slim/base, B for curvy (BMI <18.5 slim/BMI≥25 curvy, target diff ±7%). `css/ui.css` `.fig-stage` 96×148 radial bg + `.fig-img` absolute + `figBreatheReal` 3.6s, `renderBodyFigure` now toggles `is-active` + scale 0.93–1.07 + color bands.
+- **Graph premium.** `drawSpark` upgraded: `wSparkFill` 22% + `wSparkLine` gradient #EA0A6D→#FF6B9A, 2 grid dashed, area polygon, polyline 2.2px cap/round + shadow, dots per point (last 3.6px pink, others 2.2px), target dashed.
 
 ### Changed
-- `index.html` loads `premium-effects.css` + `vendor-gsap` + `premium.js` before `main.js`; hero stack 3→6 figures, `www` 28→47 files.
+- **Body eye-pleasing, not clutter.** Keeps v2.10 hero `w-card` 24px + divider + BMI pill + `w-visual` 112px+1fr, section cards 22px + header divider + dashed notes — no extra bloat, `www` 32 files 1526KB (was 28MB before revert, now 1.6M).
+- Size kept small as requested: removed 12 large heroes + audio + vendor-gsap, kept only 2 small figures (15K+19K), `www` 1.6M (was 24M).
 
 ### Notes
-- 426 DOM checks pass; `css-check` clean; APK ~27 MB (www 23 MB + shell).
+- 426 DOM checks pass; `css-check` clean.
 
 ## [2.10.0] — 2026-12-04
 
