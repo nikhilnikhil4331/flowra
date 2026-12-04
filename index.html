@@ -779,6 +779,31 @@
       <p class="s-note">Weight, height aur goal se — offline bhi. Koi AI doctor nahi, bas table se.</p>
     </section>
 
+    <div class="meals-head">
+      <strong>Khana — aaj</strong>
+      <span class="meals-sum" id="mealsSum"></span>
+      <button class="btn-mini" data-act="open-meal">+ Add</button>
+    </div>
+    <div class="meal-list" id="mealList"></div>
+    <p class="meal-empty" id="mealEmpty">Photo lagao, dish list se choose karo — protein, calories aur iron apne aap.</p>
+
+    <section class="history-card" id="historyCard" aria-label="Last seven days">
+      <div class="h-head">
+        <strong>Pichle 7 din</strong>
+        <span class="pill-est" id="hAvg">—</span>
+      </div>
+      <div class="h-bars" id="hBars" role="img" aria-label="Calories per day, last seven days"></div>
+      <div class="h-list" id="hList"></div>
+      <p class="h-note" id="hNote">Aaj se 7 din ka average — j jitna log karoge, utna clear hoga.</p>
+    </section>
+
+    <button class="plan-card" data-act="open-plan" aria-label="Food by phase">
+      <span class="plan-ico"><svg width="18" height="18"><use href="#i-leaf"/></svg></span>
+      <span class="plan-copy"><strong>Phase ke hisaab se khana</strong><small>Pre-period week, period days, week after</small></span>
+      <svg width="14" height="14" style="opacity:.4"><use href="#i-chev-r"/></svg>
+    </button>
+  </section>
+
   <section class="page" id="page-insights" aria-label="Insights">
     <header class="home-head">
       <div>
@@ -967,8 +992,8 @@
         <span class="chev"><svg width="18" height="18"><use href="#i-download"/></svg></span>
       </button>
       <div class="set-row">
-        <div class="lbl"><strong>Version</strong><small>Flowra 2.12.0 · cycle engine 1.0 · MIT</small></div>
-        <span class="pill-est">v2.12.0</span>
+        <div class="lbl"><strong>Version</strong><small>Flowra 2.12.1 · cycle engine 1.0 · MIT</small></div>
+        <span class="pill-est">v2.12.1</span>
       </div>
     </div>
     <p class="sr-note">Made for calm tracking. If something feels off with your cycle, talk to a clinician you trust.</p>
@@ -993,32 +1018,7 @@
       <span class="label">Insights</span>
     </button>
   </nav>
-  
 
-    <div class="meals-head">
-      <strong>Khana — aaj</strong>
-      <span class="meals-sum" id="mealsSum"></span>
-      <button class="btn-mini" data-act="open-meal">+ Add</button>
-    </div>
-    <div class="meal-list" id="mealList"></div>
-    <p class="meal-empty" id="mealEmpty">Photo lagao, dish list se choose karo — protein, calories aur iron apne aap.</p>
-
-    <section class="history-card" id="historyCard" aria-label="Last seven days">
-      <div class="h-head">
-        <strong>Pichle 7 din</strong>
-        <span class="pill-est" id="hAvg">—</span>
-      </div>
-      <div class="h-bars" id="hBars" role="img" aria-label="Calories per day, last seven days"></div>
-      <div class="h-list" id="hList"></div>
-      <p class="h-note" id="hNote">Aaj se 7 din ka average — j jitna log karoge, utna clear hoga.</p>
-    </section>
-
-    <button class="plan-card" data-act="open-plan" aria-label="Food by phase">
-      <span class="plan-ico"><svg width="18" height="18"><use href="#i-leaf"/></svg></span>
-      <span class="plan-copy"><strong>Phase ke hisaab se khana</strong><small>Pre-period week, period days, week after</small></span>
-      <svg width="14" height="14" style="opacity:.4"><use href="#i-chev-r"/></svg>
-    </button>
-  </section>
 </main>
 
 <!-- ============================ SHEET ============================ -->
