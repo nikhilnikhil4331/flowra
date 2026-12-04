@@ -303,44 +303,65 @@
     else whisper(line, 'hug');
   }
 
-  /* playful masti — avatar does wink, peek, dance with user */
+  /* playful masti — avatar does wink, peek, dance with user — chite chote animations */
   const MASTI = [
     'Arre wah! Aaj ka weight log kiya — mai toh naach rahi hu 💃',
     'Hehe, mera dil garden-garden ho gaya aapke log se 🌸',
     'Oooh, koi mujhe yaad kar raha hai? *peekaboo* 👀',
     'Masti time! Ek wink toh banta hai 😉',
     'Aapke bina mai bore ho jaati — thoda gappe karein?',
-    'Yay! Ek aur din ka data — hum toh team hai 🤝'
+    'Yay! Ek aur din ka data — hum toh team hai 🤝',
+    'Aaj kuch khaas lag rahi ho — body section fire hai 🔥',
+    'Dheere dheere, roz thoda — mai yahin hu saath mai 💜',
+    '*giggle* pakda gaya! Chalo ek dance ho jaye?',
+    'Aankh maari? Nahi nahi, pyaar se dekha bas 😏✨'
   ];
   function masti(kind){
     const fab = $('#buddyFab');
     if(!fab) return;
-    // random playful animation
-    const anim = ['is-pat','is-peek'][Math.floor(Math.random()*2)];
+    const anims = ['is-pat','is-peek','is-wink','is-giggle','is-dance'];
+    const anim = anims[Math.floor(Math.random()*anims.length)];
+    // avoid stacking
+    fab.classList.remove('is-pat','is-peek','is-wink','is-giggle','is-dance');
+    void fab.offsetWidth;
     fab.classList.add(anim);
-    global.setTimeout(()=> fab.classList.remove(anim), 720);
-    if(Math.random()<0.6){
+    const dur = anim==='is-dance'? 920 : anim==='is-giggle'? 700 : 620;
+    global.setTimeout(()=> fab.classList.remove(anim), dur);
+    if(anim==='is-dance' || anim==='is-giggle') hearts(fab);
+    // chite chote: sometimes whisper, sometimes just dance
+    const showLine = kind==='body' ? Math.random()<0.7 : Math.random()<0.45;
+    if(showLine && !isOpen()){
       const line = MASTI[Math.floor(Math.random()*MASTI.length)];
-      if(kind==='body' && !isOpen()) whisper(line, 'soft');
+      whisper(line, 'soft');
+    } else if(kind==='body' && !isOpen() && Math.random()<0.3){
+      whisper('Aaj ka body log mast hai — keep it up! ✨', 'soft');
     }
-    // avatar state playful
-    setState('happy', 1200);
-    // mini wiggle
-    $$('[data-buddy-mini]').forEach((el,i)=>{
+    setState('happy', 1400);
+    // mini buddies also react — little jump
+    $$('[data-buddy-mini]').forEach((el)=>{
       el.style.animation='none';
       void el.offsetWidth;
       el.style.animation='';
+      el.classList.add('is-jump');
+      global.setTimeout(()=> el.classList.remove('is-jump'), 500);
     });
+    if(ui() && ui().feedback) ui().feedback('select');
   }
-  // auto masti every 28-42s when not chatting
+  // auto masti — chite chote har 18-26s me ek chhoti harkat
   let mastiTimer=null;
   function startMasti(){
     if(mastiTimer) global.clearInterval(mastiTimer);
+    let idleCount=0;
     mastiTimer = global.setInterval(()=>{
       if(isOpen()) return;
       if(document.hidden) return;
-      if(Math.random()<0.45) masti();
-    }, 32000);
+      idleCount++;
+      // every tick ~20s, 55% chance + ensure at least once per minute
+      if(Math.random()<0.55 || idleCount>3){
+        idleCount=0;
+        masti();
+      }
+    }, 20000);
   }
 
     /* ---------------------------------------------------------

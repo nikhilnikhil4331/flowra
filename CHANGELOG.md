@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.12.1] — 2026-12-04
+
+Fix: Home scroll pe Body dikhna + Insights me Body ghusna — ab har page alag + avatar aur playful chite chote animations.
+
+### Fixed
+- **Body only on Body tab (user: home mai scroll down karta hu tu body wala section bi show ho rha hai, insights mai insight hee aaye):** `index.html` me `page-body` ka `</section>` galat jagah tha ("meals" `nav` ke baad, `page-insights/settings` `page-body` ke andar nested depth 3). Ab `w-card → macro → suggest → meals-head/history/plan` sab `page-body` ke andar band, phir `page-insights` aur `page-settings` alag `depth 2` siblings, phir `nav`. Parser verified. `page {display:none} vs .is-active` ab scroll pe body nahi jhalakega.
+
+### Added — Avatar playful chite chote animations
+- CSS: `buddyWink 600ms`, `buddyGiggle 680ms`, `buddyDance 900ms + heartPop`, `miniJump 420ms` hover, `whisper is-in spring`, `reduce-motion` guard.
+- JS `buddy.js`: `MASTI` 10 Hinglish lines (naach, garden-garden, fire, giggle), `masti()` 5 anims (`is-pat/peek/wink/giggle/dance`) + `hearts()` on dance/giggle, `mini` jump, feedback haptic, auto `startMasti` 20s interval (55% + idleCount>3 guarantee) + body button click 400ms par `masti('body')`.
+
 ## [2.12.0] — 2026-12-04
 
 Body bigger buttons + organised + stylish suggestions + better UI + animations + playful avatar (user: thode bade button, clear, organis, stylish suggestions, aachi UI, animation, avatar active/playful/masti).

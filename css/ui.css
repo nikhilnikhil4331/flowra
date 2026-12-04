@@ -3004,3 +3004,54 @@ body.has-sheet .buddy-whisper { opacity: 0; transform: translateY(6px) scale(.98
   60% { transform: translateY(2px) scale(.98) rotate(2deg); }
   100% { transform: translateY(0) scale(1); }
 }
+
+/* playful avatar — chite chote animations (fix + delight) */
+.buddy-fab.is-wink { animation: buddyWink 600ms var(--e-out); }
+@keyframes buddyWink {
+  0% { transform: scale(1) rotate(0); }
+  30% { transform: scale(1.08) rotate(-4deg); }
+  60% { transform: scale(0.98) rotate(3deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+.buddy-fab.is-giggle { animation: buddyGiggle 680ms var(--e-out); }
+@keyframes buddyGiggle {
+  0%,100% { transform: translateY(0) scale(1); }
+  20% { transform: translateY(-4px) scale(1.06) rotate(-3deg); }
+  40% { transform: translateY(0) scale(1.02) rotate(3deg); }
+  60% { transform: translateY(-2px) scale(1.04) rotate(-2deg); }
+}
+.buddy-fab.is-dance { animation: buddyDance 900ms var(--e-out); }
+@keyframes buddyDance {
+  0% { transform: translateY(0) rotate(0) scale(1); }
+  15% { transform: translateY(-6px) rotate(-6deg) scale(1.08); }
+  30% { transform: translateY(0) rotate(6deg) scale(1); }
+  45% { transform: translateY(-4px) rotate(-4deg) scale(1.06); }
+  60% { transform: translateY(0) rotate(4deg) scale(1); }
+  100% { transform: translateY(0) rotate(0) scale(1); }
+}
+/* tiny hearts burst on dance */
+.buddy-fab.is-dance::after {
+  content: "♥";
+  position: absolute; top: -6px; right: -2px;
+  font-size: 11px; color: var(--hotpink);
+  animation: heartPop 900ms var(--e-out) both;
+}
+@keyframes heartPop {
+  0% { opacity: 0; transform: scale(.5) translateY(6px); }
+  30% { opacity: 1; transform: scale(1.2) translateY(-2px); }
+  100% { opacity: 0; transform: scale(.8) translateY(-12px); }
+}
+/* mini buddies — cuter */
+.buddy-mini:hover { animation: miniJump 420ms var(--e-out); }
+@keyframes miniJump {
+  0% { transform: translateY(0) rotate(0); }
+  40% { transform: translateY(-6px) rotate(-5deg) scale(1.12); }
+  100% { transform: translateY(0) rotate(0) scale(1); }
+}
+/* whisper entrance more playful */
+.buddy-whisper.is-in { animation: whisperPop 340ms var(--e-spring) both; }
+/* reduce motion kills dance */
+@media (prefers-reduced-motion: reduce) {
+  .buddy-fab, .buddy-fab.is-pat, .buddy-fab.is-peek, .buddy-fab.is-wink, .buddy-fab.is-giggle, .buddy-fab.is-dance,
+  .buddy-avatar .toy, .buddy-mini { animation: none !important; }
+}
