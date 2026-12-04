@@ -408,3 +408,206 @@
   .ed-screen > .auth-wrap { width: min(100%, 520px); }
   .ed-copy { padding-bottom: 40px; }
 }
+
+/* ============================================================
+   FIX premium form inputs — no overlap, high quality, bilingual
+   ============================================================ */
+.ed-body-hi {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgba(59,59,51,.62);
+  margin-top: 6px;
+  max-width: 34ch;
+}
+.ed-form-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 14px 24px 8px;
+}
+.ed-form-inner {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  display: grid;
+  gap: 14px;
+}
+.ed-form-inner .ed-title { max-width: none; }
+.ed-copy--form {
+  flex: none;
+  padding-top: 10px;
+  border-top: 1px solid rgba(59,59,51,.07);
+  margin-top: 6px;
+}
+.pref-list { gap: 10px; margin-top: 10px; }
+.pref-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 14px;
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--el-raised-xs);
+  transition: transform 160ms var(--e-out);
+}
+.pref-card:active { transform: scale(.99); }
+.pref-copy { display: grid; gap: 3px; min-width: 0; }
+.pref-copy strong { font-size: 13.5px; color: var(--ink); line-height: 1.2; }
+.pref-copy small { font-size: 11.5px; color: rgba(59,59,51,.55); line-height: 1.3; }
+.pref-copy small.hi { font-size: 11px; color: rgba(59,59,51,.45); }
+
+.field-neu { margin-top: 6px; display: grid; gap: 7px; }
+.field-neu > label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  letter-spacing: .01em;
+  display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap;
+}
+.label-hi {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: rgba(59,59,51,.55);
+}
+.input-wrap {
+  position: relative;
+  display: flex; align-items: center;
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--el-raised-xs);
+  transition: box-shadow 180ms var(--e-out), transform 160ms var(--e-out);
+}
+.input-wrap:focus-within {
+  box-shadow: 0 0 0 2px rgba(245,44,135,.18), var(--el-raised-xs);
+  transform: translateY(-1px);
+}
+.input-wrap .input-ico {
+  flex: none;
+  margin-left: 12px;
+  color: var(--text-3);
+  opacity: .9;
+}
+.input-wrap .input-ed {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 15px 14px 15px 8px;
+  font-size: 15px;
+}
+.input-wrap .input-ed:focus { background: transparent; border-color: transparent; }
+.input-wrap .input-ed::placeholder { color: rgba(59,59,51,.42); }
+.field-hint {
+  font-size: 10.8px;
+  line-height: 1.4;
+  color: rgba(59,59,51,.52);
+  padding-left: 2px;
+}
+.hint-ed .hi { color: rgba(59,59,51,.55); font-size: 11.2px; }
+.hi-inline { font-size: 11px; color: rgba(59,59,51,.55); font-weight: 400; margin-left: 4px; }
+.btn-ghost-neu {
+  background: var(--bg) !important;
+  border: 0 !important;
+  box-shadow: var(--el-raised-xs);
+  font-weight: 500;
+}
+.btn-ghost-neu span { font-size: 11.5px; color: rgba(59,59,51,.6); font-weight: 400; display: block; margin-top: 2px; }
+.btn-ed .btn-hi { font-size: 11px; font-weight: 400; opacity: .92; margin-left: 6px; }
+
+/* ============================================================
+   AUTH HERO STACK multiple images animation dots
+   ============================================================ */
+.auth-hero-stack {
+  position: relative;
+  width: min(100%, 420px);
+  margin: 0 auto 10px;
+  border-radius: 26px;
+  overflow: hidden;
+  box-shadow: var(--el-raised-sm);
+  height: 42vh;
+  min-height: 320px;
+  max-height: 380px;
+  background: var(--bg);
+}
+.auth-hero-stack .auth-hero {
+  position: absolute; inset: 0;
+  margin: 0;
+  border-radius: 26px;
+  overflow: hidden;
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+  transition: opacity 520ms var(--e-out), transform 620ms var(--e-out);
+}
+.auth-hero-stack .auth-hero.is-active {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+  animation: heroKen 6s var(--e-out) both;
+}
+@keyframes heroKen {
+  from { transform: scale(1); }
+  to   { transform: scale(1.04); }
+}
+.auth-hero-stack .auth-hero img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+  max-height: none;
+  height: 100%;
+}
+.hero-dots {
+  position: absolute;
+  left: 50%; bottom: 14px;
+  transform: translateX(-50%);
+  display: flex; gap: 7px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(38,30,26,.22);
+  backdrop-filter: blur(8px);
+  z-index: 2;
+}
+.hero-dots button {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.55);
+  transition: width 200ms var(--e-out), background 200ms;
+}
+.hero-dots button.is-on {
+  width: 20px; border-radius: 7px;
+  background: #fff;
+}
+/* bilingual small inside figcaption */
+.auth-hero figcaption small {
+  display: block;
+  font-size: 10.5px;
+  color: rgba(255,255,255,.82);
+  margin-top: 4px;
+  letter-spacing: .02em;
+}
+
+/* ensure collage doesn't clash on short screens */
+@media (max-height: 700px) {
+  .ed-form-wrap { padding-top: 8px; }
+  .auth-hero-stack { min-height: 280px; height: 38vh; }
+}
+@media (max-width: 360px) {
+  .ed-form-wrap { padding-inline: 18px; }
+  .pref-card { padding: 12px 12px; }
+}
+
+/* entrance animation for form */
+.ed-screen.is-active .ed-form-inner { animation: formIn 420ms var(--e-out) both; }
+@keyframes formIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+.ed-screen.is-active .pref-card { animation: formIn 360ms var(--e-out) both; }
+.ed-screen.is-active .pref-card:nth-child(2) { animation-delay: 80ms; }
+.ed-screen.is-active .field-neu { animation: formIn 340ms var(--e-out) both; }
+.ed-screen.is-active .field-neu:nth-of-type(2) { animation-delay: 60ms; }
+

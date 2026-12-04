@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.8.0] — 2026-12-04
+
+Login & onboarding polish — premium feel, no clutter.
+
+### Added
+- **Login: multiple hero images with animation + bilingual notes.** `img/start.jpg` + 2 new hero images (`login-hero-2/3.jpg`) in a stacked carousel (`#loginHero`) with Ken Burns zoom, fade 520ms, auto-rotate 3.8s, dot navigation, hover pause. Every slide caption now has English + Hinglish (and small English subline). Auth card inputs upgraded to neumorphic `input-wrap` with icons, bilingual labels (`Email — Email`), hints (`Stored on this device only · Sirf is device par`).
+
+### Fixed
+- **Detail fill screens (name, period date) — no more overlapping words.** `onb4` (Make Flowra yours) and `onb5` (baseline) rebuilt with `ed-form-wrap` / `ed-form-inner` — flex scroll, `pref-card` neumorphic rows, `field-neu` with `input-wrap` icon + `field-hint` bilingual helper, `label-hi` inline. Chapter kicker now bilingual (`Chapter four · Chautha adhyay`). Onboarding 01–03 also bilingual (`ed-body-hi`). No inline `style="padding:0 26px; align-items:start"` left — all spacing via CSS grid, `formIn` entrance, `field-neu` animation. Typing boxes: 16px radius, soft shadow, focus ring, gentle lift on focus.
+
+### Changed
+- Editorial hero, onboarding and auth all animate: `heroKen` zoom, `formIn` stagger, `pref-card` lift. All respect `prefers-reduced-motion`.
+- Service worker `CORE` adds new hero images, `VERSION flowra-2026-12-01.15`.
+
+### Notes
+- 426 DOM checks still pass; `css-check` clean; `www/` 26 files.
+
+
 All notable changes to Flowra are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).

@@ -60,6 +60,7 @@
       () => UI.init(),
       () => global.FlowraBuddy && global.FlowraBuddy.bind(),
       () => bindEditorial(),
+      () => bindHero(),
       () => bindNav(),
       () => bindBack(),
       () => bindNativeBack()
@@ -144,12 +145,47 @@
       const h = screenEl.querySelector('h1');
       if (h) h.setAttribute('tabindex', '-1');
     }
+    if (name === 'login') { showHero(0); startHero(); }
     window.scrollTo(0, 0);
   }
 
   function nextScreen() {
     if (onbIndex < ONB.length - 1) setScreen(ONB[onbIndex + 1]);
     else setScreen('login');
+  }
+
+  /* -------- login hero — multiple images with gentle auto-rotate -------- */
+  let heroIdx = 0;
+  let heroTimer = null;
+  function showHero(n) {
+    const stack = document.getElementById('loginHero');
+    if (!stack) return;
+    const slides = stack.querySelectorAll('.auth-hero');
+    const dots = stack.querySelectorAll('#heroDots button');
+    if (!slides.length) return;
+    heroIdx = (n + slides.length) % slides.length;
+    slides.forEach((el,i)=> el.classList.toggle('is-active', i===heroIdx));
+    dots.forEach((el,i)=> el.classList.toggle('is-on', i===heroIdx));
+  }
+  function startHero() {
+    const stack = document.getElementById('loginHero');
+    if (!stack) return;
+    if (heroTimer) clearInterval(heroTimer);
+    heroTimer = setInterval(()=> showHero(heroIdx+1), 3800);
+  }
+  function bindHero() {
+    const stack = document.getElementById('loginHero');
+    if (!stack) return;
+    stack.querySelectorAll('#heroDots button').forEach((b)=>{
+      b.addEventListener('click', ()=>{
+        showHero(Number(b.dataset.heroDot)||0);
+        startHero();
+      });
+    });
+    // pause on hover/focus, resume after
+    stack.addEventListener('mouseenter', ()=> { if(heroTimer) clearInterval(heroTimer); });
+    stack.addEventListener('mouseleave', ()=> startHero());
+    startHero();
   }
 
   /* ------------------------------------------------------------
