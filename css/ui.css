@@ -2474,3 +2474,104 @@ body.has-sheet .buddy-whisper { opacity: 0; transform: translateY(6px) scale(.98
   font-size: 12px; line-height: 1.4; color: var(--text);
   resize: vertical;
 }
+
+/* ============================================================
+   BODY — premium figure + clean rearrange (v2.9)
+   ============================================================ */
+.w-card {
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+}
+.w-head { margin-bottom: 2px; }
+.w-visual {
+  display: grid;
+  grid-template-columns: 98px 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 8px 0 4px;
+}
+.body-figure {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px 0 6px;
+  color: var(--hotpink);
+  --fig-scale: 1;
+  background: radial-gradient(110% 85% at 50% 30%, rgba(245,44,135,.08), transparent 68%);
+  border-radius: 18px;
+}
+.body-figure svg {
+  display: block;
+  transform: scaleX(var(--fig-scale));
+  transform-origin: center 68%;
+  transition: transform 620ms var(--e-out);
+  filter: drop-shadow(0 8px 18px rgba(52,54,56,.06));
+}
+#page-body.is-active .body-figure svg {
+  animation: figBreathe 3.6s ease-in-out 1;
+}
+@keyframes figBreathe {
+  0%,100% { transform: scaleX(var(--fig-scale)) scaleY(1); }
+  48% { transform: scaleX(var(--fig-scale)) scaleY(1.035); }
+}
+.body-figure .fig-label {
+  font-size: 10px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--text-3);
+  text-align: center;
+  line-height: 1.2;
+  max-width: 92px;
+}
+.w-spark-wrap {
+  display: grid;
+  gap: 4px;
+}
+.w-spark { margin: 0; height: 56px; }
+.spark-hint {
+  font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--text-3); text-align: right;
+}
+@media (max-width: 340px) {
+  .w-visual { grid-template-columns: 1fr; }
+  .body-figure { padding: 6px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #page-body.is-active .body-figure svg { animation: none; }
+}
+/* clean body section spacing */
+#page-body > .macro-card,
+#page-body > .suggest-card,
+#page-body > .history-card {
+  margin-top: 16px;
+}
+.meals-head {
+  margin: 18px 0 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--raised);
+  box-shadow: var(--el-raised-xs);
+}
+.meals-head strong { font-size: 13.5px; }
+#page-body .plan-card { margin-top: 16px; }
+/* make notify banner more premium, not clutter */
+.notify-banner { margin-top: 14px; border: 1px solid rgba(245,44,135,.08); }
+/* history and suggest cards already have depth, ensure gap */
+.suggest-card, .history-card { border: 1px solid rgba(52,54,56,.04); }
+
+/* AI photo analysis — premium chip detail */
+.suggest-chip .ai-why {
+  font-size: 8.5px;
+  color: var(--text-3);
+  opacity: .85;
+  margin-top: 2px;
+  line-height: 1.2;
+}
+.suggest-chip.ai-analyzing {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+  padding: 12px;
+}
+.suggest-chip.ai-analyzing small { font-size: 11px; text-align: center; color: var(--text-2); }
