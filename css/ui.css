@@ -2575,3 +2575,212 @@ body.has-sheet .buddy-whisper { opacity: 0; transform: translateY(6px) scale(.98
   padding: 12px;
 }
 .suggest-chip.ai-analyzing small { font-size: 11px; text-align: center; color: var(--text-2); }
+
+/* ============================================================
+   BODY — v2.10 clean re-arrange + premium (user: body wala part
+   theek se check karo — ab truly clean hierarchy)
+   ============================================================ */
+#page-body {
+  display: grid;
+  gap: 18px;
+  padding-bottom: 18px;
+}
+/* hero weight card — the anchor */
+#page-body .w-card {
+  background: var(--raised);
+  border-radius: 24px;
+  padding: 20px 18px 16px;
+  gap: 16px;
+  box-shadow: 0 12px 32px rgba(52,54,56,.06), 0 2px 10px rgba(52,54,56,.04);
+  border: 1px solid rgba(52,54,56,.06);
+  overflow: hidden;
+}
+#page-body .w-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding-bottom: 2px;
+  border-bottom: 1px solid rgba(52,54,56,.06);
+}
+#page-body .w-k {
+  font-size: 10px; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--text-3); margin: 0 0 4px;
+}
+#page-body .w-now {
+  font-size: 32px; line-height: 1; letter-spacing: -.03em;
+  display: flex; align-items: baseline; gap: 4px; margin: 0;
+}
+#page-body .w-now b { font-weight: 650; }
+#page-body .w-now small { font-size: 13px; font-weight: 500; color: var(--text-2); }
+#page-body .w-sub {
+  font-size: 11.5px; color: var(--text-3); margin: 4px 0 0; line-height: 1.4;
+}
+#page-body .w-bmi {
+  min-width: 64px; text-align: center;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 2px 8px rgba(52,54,56,.04);
+  border: 1px solid rgba(52,54,56,.06);
+}
+#page-body .w-bmi b { font-size: 18px; display: block; line-height: 1; }
+#page-body .w-bmi small { font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); }
+/* figure + spark — balanced */
+#page-body .w-visual {
+  grid-template-columns: 112px 1fr;
+  gap: 16px;
+  align-items: center;
+  padding: 10px 0 6px;
+}
+#page-body .body-figure {
+  padding: 14px 8px 10px;
+  gap: 8px;
+  background:
+    radial-gradient(120% 90% at 50% 22%, rgba(245,44,135,.09), transparent 62%),
+    radial-gradient(80% 60% at 50% 80%, rgba(255,255,255,.7), transparent 60%);
+  border-radius: 20px;
+  border: 1px solid rgba(245,44,135,.06);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
+}
+#page-body .body-figure svg {
+  width: 104px; height: 162px;
+  filter: drop-shadow(0 10px 18px rgba(52,54,56,.07));
+}
+#page-body .w-spark-wrap {
+  gap: 6px;
+  padding: 10px 12px 10px;
+  border-radius: 16px;
+  background: var(--bg);
+  border: 1px solid rgba(52,54,56,.05);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9);
+}
+#page-body .w-spark { height: 62px; }
+#page-body .spark-hint {
+  font-size: 9px; letter-spacing: .12em; opacity: .9;
+}
+#page-body .w-row {
+  display: flex; gap: 10px; align-items: center;
+  padding-top: 2px;
+  border-top: 1px solid rgba(52,54,56,.05);
+  margin-top: 2px;
+}
+#page-body .w-form {
+  flex: 1; display: flex; gap: 8px; align-items: center;
+}
+#page-body #wInput {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid rgba(52,54,56,.07);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 1px 6px rgba(52,54,56,.03);
+  padding: 0 14px;
+  font-size: 14px;
+}
+#page-body #wInput:focus {
+  outline: none;
+  border-color: rgba(245,44,135,.22);
+  box-shadow: 0 0 0 3px rgba(245,44,135,.10), inset 0 1px 0 rgba(255,255,255,.9);
+}
+#page-body .w-note {
+  font-size: 11px; color: var(--text-3); text-align: center;
+  margin: 0; padding: 0 4px;
+  line-height: 1.4;
+}
+
+/* Section cards — clean hierarchy, not mixed */
+#page-body > .macro-card,
+#page-body > .suggest-card,
+#page-body > .history-card {
+  margin-top: 0;
+  background: var(--raised);
+  border-radius: 22px;
+  padding: 16px 16px 14px;
+  box-shadow: 0 8px 24px rgba(52,54,56,.05), 0 1px 8px rgba(52,54,56,.03);
+  border: 1px solid rgba(52,54,56,.05);
+}
+#page-body .m-head,
+#page-body .s-head,
+#page-body .h-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(52,54,56,.06);
+}
+#page-body .m-head strong,
+#page-body .s-head strong,
+#page-body .h-head strong {
+  font-size: 14px; letter-spacing: -.01em;
+}
+#page-body .m-head .pill-est,
+#page-body .s-head .pill-est,
+#page-body .h-head .pill-est {
+  font-size: 10px; letter-spacing: .08em;
+}
+#page-body .m-bars { gap: 12px; }
+#page-body .m-note,
+#page-body .s-note,
+#page-body .h-note {
+  font-size: 11px; color: var(--text-3); line-height: 1.45;
+  margin-top: 10px; padding-top: 10px;
+  border-top: 1px dashed rgba(52,54,56,.08);
+}
+
+/* Suggest list — premium chips */
+#page-body .s-list { gap: 10px; }
+#page-body .suggest-card .s-note { margin-top: 12px; }
+
+/* Meals — distinct section like a list header */
+#page-body .meals-head {
+  margin: 2px 0 0;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--raised);
+  box-shadow: 0 8px 20px rgba(52,54,56,.05);
+  border: 1px solid rgba(52,54,56,.05);
+  display: flex; align-items: center; gap: 10px;
+}
+#page-body .meals-head strong { font-size: 14px; flex: none; }
+#page-body .meals-sum {
+  flex: 1; font-size: 11px; color: var(--text-3);
+  text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#page-body .meal-list { gap: 10px; margin-top: 10px; }
+#page-body .meal-empty {
+  text-align: center;
+  font-size: 12.5px; color: var(--text-3);
+  padding: 18px 16px;
+  border-radius: 18px;
+  background: var(--raised);
+  border: 1px dashed rgba(52,54,56,.08);
+  box-shadow: none;
+}
+#page-body .history-card .h-bars { margin: 8px 0 10px; }
+#page-body .h-list { gap: 8px; }
+
+/* Notify banner — subtle, not shouty */
+#page-body .notify-banner {
+  margin: 0;
+  border-radius: 16px;
+  background: rgba(245,44,135,.06);
+  border: 1px solid rgba(245,44,135,.10);
+  backdrop-filter: blur(6px);
+}
+
+/* Plan card last — extra breathing */
+#page-body > .plan-card {
+  margin-top: 8px;
+  border-radius: 18px;
+  border: 1px solid rgba(52,54,56,.05);
+}
+
+/* Responsive */
+@media (max-width: 360px) {
+  #page-body .w-visual { grid-template-columns: 96px 1fr; gap: 12px; }
+  #page-body .body-figure svg { width: 88px; height: 138px; }
+  #page-body .w-now { font-size: 28px; }
+}
+@media (min-width: 560px) {
+  #page-body { max-width: 520px; margin: 0 auto; }
+}

@@ -611,3 +611,109 @@
 .ed-screen.is-active .field-neu { animation: formIn 340ms var(--e-out) both; }
 .ed-screen.is-active .field-neu:nth-of-type(2) { animation-delay: 60ms; }
 
+
+/* ============================================================
+   STARTING PAGE — premium update v2.10 (user asked: starting page
+   was not changed — now glass mesh + floating collage + hero)
+   ============================================================ */
+.ed {
+  background:
+    radial-gradient(90% 60% at 50% 0%, rgba(245,44,135,.07), transparent 60%),
+    radial-gradient(70% 50% at 100% 20%, rgba(142,146,137,.08), transparent 55%),
+    var(--cream);
+}
+.ed-top {
+  padding: max(20px, env(safe-area-inset-top)) 26px 0;
+}
+.ed-brand {
+  font-size: 20px;
+  letter-spacing: -.03em;
+}
+.ed-brand .dot {
+  width: 8px; height: 8px;
+  box-shadow: 0 0 0 6px rgba(245,44,135,.08);
+}
+.ed-kicker {
+  font-size: 10px; letter-spacing: .24em;
+  color: rgba(59,59,51,.58);
+}
+.ed-title {
+  font-size: clamp(30px, 8.8vw, 37px);
+  line-height: 1.06;
+  letter-spacing: -.022em;
+}
+.ed-title em {
+  background: linear-gradient(135deg, #F52C87 0%, #FF6B8A 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.ed-body {
+  font-size: 14.5px; line-height: 1.65;
+}
+.collage .disc {
+  background: linear-gradient(180deg, #FBD8C4 0%, #F2C2A8 55%, #E9B89A 100%);
+  box-shadow: inset 0 -22px 44px rgba(59,59,51,.07), 0 18px 40px rgba(59,59,51,.06);
+}
+.collage .ring-thin { border-color: rgba(59,59,51,.10); }
+.collage .art { filter: drop-shadow(0 10px 20px rgba(59,59,51,.06)); }
+
+/* floating subtle */
+.ed-screen.is-active .collage { animation: collageFloat 6s ease-in-out infinite 1.2s; }
+@keyframes collageFloat {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ed-screen.is-active .collage { animation: none; }
+}
+
+/* auth — premium card */
+.auth-wrap {
+  gap: 18px;
+}
+.auth-card {
+  background: var(--bg);
+  border-radius: 24px;
+  padding: 22px 20px 18px;
+  box-shadow: 0 12px 32px rgba(59,59,51,.07), 0 2px 8px rgba(59,59,51,.04);
+  border: 1px solid rgba(59,59,51,.06);
+}
+.auth-title {
+  font-size: 30px; letter-spacing: -.02em;
+}
+.auth-sub { font-size: 13.5px; }
+.auth-sub.hi { color: rgba(59,59,51,.60); }
+.auth-hero-stack {
+  border-radius: 28px;
+  height: 44vh;
+  min-height: 340px;
+  max-height: 420px;
+  box-shadow: 0 18px 40px rgba(59,59,51,.09), 0 4px 12px rgba(59,59,51,.05);
+}
+.auth-hero-stack .auth-hero figcaption {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 18px 18px 44px;
+  background: linear-gradient(180deg, transparent 0%, rgba(38,30,26,.62) 100%);
+  color: #fff;
+  border-radius: 0 0 28px 28px;
+}
+.auth-hero-stack .auth-hero figcaption b { color: #fff; font-size: 16px; }
+.auth-hero-stack .auth-hero figcaption span { color: rgba(255,255,255,.90); }
+.auth-hero-stack .auth-hero figcaption small { color: rgba(255,255,255,.78); }
+
+/* dots + skip more premium */
+.dots { gap: 8px; }
+.dots i.on { width: 22px; }
+.ed-skip { opacity: .72; }
+.ed-skip:hover { opacity: 1; }
+.btn-ed.pink {
+  box-shadow: 0 8px 20px rgba(245,44,135,.22), 0 2px 8px rgba(245,44,135,.14);
+}
+.btn-ed.pink:hover { transform: translateY(-1px); box-shadow: 0 12px 28px rgba(245,44,135,.26); }
+.btn-ed.pink:active { transform: scale(.98); }
+
+/* onboarding form — already premium, just tighter */
+.ed-form-wrap { padding: 16px 24px 10px; }
+.pref-card { border: 1px solid rgba(59,59,51,.05); }
+.input-wrap { border: 1px solid rgba(59,59,51,.05); }
