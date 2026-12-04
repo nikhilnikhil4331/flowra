@@ -303,6 +303,46 @@
     else whisper(line, 'hug');
   }
 
+  /* playful masti — avatar does wink, peek, dance with user */
+  const MASTI = [
+    'Arre wah! Aaj ka weight log kiya — mai toh naach rahi hu 💃',
+    'Hehe, mera dil garden-garden ho gaya aapke log se 🌸',
+    'Oooh, koi mujhe yaad kar raha hai? *peekaboo* 👀',
+    'Masti time! Ek wink toh banta hai 😉',
+    'Aapke bina mai bore ho jaati — thoda gappe karein?',
+    'Yay! Ek aur din ka data — hum toh team hai 🤝'
+  ];
+  function masti(kind){
+    const fab = $('#buddyFab');
+    if(!fab) return;
+    // random playful animation
+    const anim = ['is-pat','is-peek'][Math.floor(Math.random()*2)];
+    fab.classList.add(anim);
+    global.setTimeout(()=> fab.classList.remove(anim), 720);
+    if(Math.random()<0.6){
+      const line = MASTI[Math.floor(Math.random()*MASTI.length)];
+      if(kind==='body' && !isOpen()) whisper(line, 'soft');
+    }
+    // avatar state playful
+    setState('happy', 1200);
+    // mini wiggle
+    $$('[data-buddy-mini]').forEach((el,i)=>{
+      el.style.animation='none';
+      void el.offsetWidth;
+      el.style.animation='';
+    });
+  }
+  // auto masti every 28-42s when not chatting
+  let mastiTimer=null;
+  function startMasti(){
+    if(mastiTimer) global.clearInterval(mastiTimer);
+    mastiTimer = global.setInterval(()=>{
+      if(isOpen()) return;
+      if(document.hidden) return;
+      if(Math.random()<0.45) masti();
+    }, 32000);
+  }
+
     /* ---------------------------------------------------------
      Rendering
      --------------------------------------------------------- */
@@ -682,6 +722,15 @@
         ask(value);
       });
     }
+    // playful avatar — active & masti
+    startMasti();
+    // body interactions trigger masti
+    document.addEventListener('click', (e)=>{
+      const t = e.target;
+      if(t.closest && t.closest('#page-body .btn-mini, #page-body .s-list .btn-mini, #wForm button')){
+        global.setTimeout(()=> masti('body'), 400);
+      }
+    });
   }
 
   global.FlowraBuddy = {
