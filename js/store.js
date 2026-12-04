@@ -22,7 +22,15 @@
       theme: 'light',            // single palette: Flowra ships light-only
       reduceMotion: false,
       sound: true,
-      haptics: true
+      haptics: true,
+      buddy: 'momo',               // chosen soft toy
+      buddyChosen: false,
+      buddyHinted: false,
+      heightCm: null,
+      age: null,
+      activity: 'light',           // low | light | active | high
+      goal: 'maintain',            // lose | maintain | gain
+      targetKg: null
     },
     account: null,                 // { email, hash, createdAt } — on-device only
     periods: [],
@@ -31,6 +39,8 @@
     symptoms: {},
     notes: {},
     wellness: {},                  // { 'YYYY-MM-DD': { water, sleep, energy } }
+    weights: {},                   // { 'YYYY-MM-DD': kg }
+    meals: {},                     // { 'YYYY-MM-DD': [ { id, dish, qty, photo, at } ] }
     meta: { onboarded: false, seed: false }
   });
 
@@ -81,11 +91,28 @@
     out.symptoms = data.symptoms || {};
     out.notes = data.notes || {};
     out.wellness = data.wellness || {};
+    out.weights = data.weights || {};
+    out.meals = data.meals || {};
     return out;
+  }
+
+  /* Photos are the only heavy thing in the document. Keep a week of them so the
+     app can never wedge itself against the localStorage quota; the meal rows and
+     their numbers stay forever, only the image is dropped. */
+  function prunePhotos() {
+    const days = Object.keys(state.meals).sort();
+    const keep = new Set(days.slice(-7));
+    let dropped = 0;
+    days.forEach((d) => {
+      if (keep.has(d)) return;
+      (state.meals[d] || []).forEach((m) => { if (m.photo) { delete m.photo; dropped++; } });
+    });
+    return dropped;
   }
 
   function save() {
     try {
+      prunePhotos();
       localStorage.setItem(KEY, JSON.stringify(state));
       return true;
     } catch (err) {
@@ -347,11 +374,51 @@
     return state;
   }
 
+  /* ---------------- body records ---------------- */
+  function setWeight(iso, kg) {
+    const v = Math.round(Number(kg) * 10) / 10;
+    if (!(v > 25 && v < 300)) return false;
+    state.weights[iso] = v;
+    state.profile.weightKg = v;              // "current" is simply the newest log
+    if (save() === false) return false;
+    return true;
+  }
+
+  function weightList() {
+    return Object.keys(state.weights)
+      .sort()
+      .map((iso) => ({ iso, kg: state.weights[iso] }));
+  }
+
+  function latestWeight() {
+    const list = weightList();
+    return list.length ? list[list.length - 1] : null;
+  }
+
+  function addMeal(iso, entry) {
+    const list = state.meals[iso] || (state.meals[iso] = []);
+    list.push(entry);
+    if (list.length > 20) list.splice(0, list.length - 20);
+    save();
+    return entry;
+  }
+
+  function removeMeal(iso, id) {
+    const list = state.meals[iso];
+    if (!list) return false;
+    const before = list.length;
+    state.meals[iso] = list.filter((m) => m.id !== id);
+    if (!state.meals[iso].length) delete state.meals[iso];
+    if (state.meals[iso] && state.meals[iso].length === before) return false;
+    save();
+    return true;
+  }
+
   global.FlowraStore = {
     KEY, LEGACY_KEY,
     load, save, get, update, reset,
     applyTheme,
-    setMood, setFlow, toggleSymptom, setNote,
+    setMood, setWeight, weightList, latestWeight, addMeal, removeMeal, setFlow, toggleSymptom, setNote,
     startPeriod, endPeriod, removePeriodFor, periodAt,
     exportData, exportFile, importData, copyText, isNativeShell,
     createAccount, verifyAccount,

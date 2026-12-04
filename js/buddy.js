@@ -21,11 +21,26 @@
     momo:  { name: 'Momo',  role: 'Soft and steady',   body: '#F7C6D9', shade: '#EFA7C3', accent: '#B9C7A3' },
     pea:   { name: 'Pea',   role: 'Quiet listener',    body: '#D3E3C6', shade: '#B0C79C', accent: '#8FAE7C' },
     mochi: { name: 'Mochi', role: 'Warm hug',          body: '#F4E0C9', shade: '#E6C6A2', accent: '#D9A97E' },
-    lulu:  { name: 'Lulu',  role: 'Sleepy friend',     body: '#DFD5F3', shade: '#C4B5E6', accent: '#A996D6' }
+    lulu:  { name: 'Lulu',  role: 'Sleepy friend',     body: '#DFD5F3', shade: '#C4B5E6', accent: '#A996D6' },
+    bunny: { name: 'Juno',  role: 'Gentle helper',     body: '#F3DCCB', shade: '#E4C2A9', accent: '#C98B6B' },
+    cloud: { name: 'Nimbu', role: 'Calm company',      body: '#DCE8F2', shade: '#BFD4E6', accent: '#8FB0C9' },
+    cat:   { name: 'Miu',   role: 'Curious friend',    body: '#F6D5B8', shade: '#E8B98F', accent: '#C98F5E' },
+    star:  { name: 'Tara',  role: 'Bright and warm',   body: '#FBEBB5', shade: '#F2D98A', accent: '#D9B44A' }
   };
-  const ORDER = ['momo', 'pea', 'mochi', 'lulu'];
+  const ORDER = ['momo', 'pea', 'mochi', 'lulu', 'bunny', 'cloud', 'cat', 'star'];
 
   function face(state) {
+    if (state === 'hello') {
+      return `<path d="M44 56q5-4 10 0" stroke="#4A3F44" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+              <path d="M66 56q5-4 10 0" stroke="#4A3F44" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+              <path d="M52 67q8 7 16 0" stroke="#4A3F44" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+    }
+    if (state === 'sad') {
+      return `<path d="M44 52q5 4 10 0" stroke="#4A3F44" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+              <path d="M66 52q5 4 10 0" stroke="#4A3F44" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+              <path d="M53 70q7-5 14 0" stroke="#4A3F44" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+              <ellipse cx="45" cy="61" rx="2.2" ry="3" fill="#8FBFE0" opacity=".9"/>`;
+    }
     // eyes + mouth per mood
     if (state === 'sleepy') {
       return `<path d="M44 56q5 4 10 0" stroke="#4A3F44" stroke-width="2.6" fill="none" stroke-linecap="round"/>
@@ -84,6 +99,23 @@
           <circle cx="61" cy="48" r="20" fill="${body}"/><circle cx="61" cy="72" r="19" fill="${body}"/>
         </g>
         <ellipse cx="52" cy="56" rx="13" ry="9" fill="#fff" opacity=".4"/>`;
+    }
+    if (kind === 'cat') {
+      return `<g class="toy-ears">
+          <path d="M34 44l2-16 15 9z" fill="${shade}"/><path d="M86 44l-2-16-15 9z" fill="${shade}"/>
+          <path d="M38 42l1-9 8 5z" fill="#F8D9C6"/><path d="M82 42l-1-9-8 5z" fill="#F8D9C6"/>
+        </g>
+        <ellipse cx="60" cy="72" rx="33" ry="31" fill="${body}"/>
+        <ellipse cx="60" cy="84" rx="13" ry="9" fill="#FBEADF"/>
+        <ellipse cx="52" cy="58" rx="15" ry="11" fill="#fff" opacity=".35"/>
+        <g stroke="${toy.accent}" stroke-width="1.6" opacity=".7" stroke-linecap="round">
+          <path d="M24 66h9M24 72h9M87 66h9M87 72h9"/>
+        </g>`;
+    }
+    if (kind === 'star') {
+      return `<path d="M60 34l9.2 19.4 21.4 2.9-15.7 14.8 3.9 21.1L60 82.6 40.2 92.2l3.9-21.1L28.4 56.3l21.4-2.9z"
+          fill="${body}" stroke="${shade}" stroke-width="1.4" stroke-linejoin="round"/>
+        <ellipse cx="50" cy="58" rx="12" ry="8" fill="#fff" opacity=".4"/>`;
     }
     // blob (momo)
     return `<ellipse cx="60" cy="70" rx="34" ry="31" fill="${body}"/>
@@ -166,7 +198,7 @@
     if (info.isLate) return 'think';
     if (info.recordedPeriod) return 'sleepy';
     if (info.phase === 'luteal') return 'idle';
-    return 'happy';
+    return 'hello';                 // fresh week, bright face
   }
 
   /* ---------------------------------------------------------
@@ -384,7 +416,7 @@
     if (!topic) return;
     buddy.lastTopic = topicId;
     const hint = $('#buddyHint');
-    if (hint) hint.hidden = true;
+    if (hint) hint.classList.add('is-off');
 
     bubble(authorCard(topic, topicId, alt), 'buddy');
     setState(topic.flags && topic.flags.length > 2 ? 'worry' : 'happy', 2600);
@@ -654,7 +686,7 @@
 
   global.FlowraBuddy = {
     bind, open, close, ask, askTopic, answer, setToy, paint, renderPicker,
-    isOpen, TOYS, buddy, react, pat, whisper, hideWhisper, mountMinis, phase, hearts,
+    isOpen, TOYS, ORDER, buddy, react, pat, whisper, hideWhisper, mountMinis, phase, hearts, svgState: buddySVG,
     svg: buddySVG,
     get id() { return buddy.id; }
   };

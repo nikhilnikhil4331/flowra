@@ -168,6 +168,8 @@
       if (act === 'skip-onboarding') { finishOnboarding({ withoutAccount: true }); return; }
       if (act === 'go-signup') { setScreen('signup'); return; }
       if (act === 'go-login') { setScreen('login'); return; }
+      if (act === 'buddy-avatar') { chooseBuddy(btn.getAttribute('data-buddy')); return; }
+      if (act === 'buddy-start') { startWithBuddy(); return; }
       if (act === 'auth-skip') { finishOnboarding({ withoutAccount: true }); return; }
       if (act === 'unknown-data') {
         const d = $('#onbLastPeriod'); const len = $('#onbCycleLen');
@@ -282,6 +284,57 @@
       UI.toast('This device is blocking local storage — Flowra works, but may not remember you.');
     }
 
+    // One last beat: meet the buddy. The friendly face that will answer from now on.
+    // Skipping onboarding ("without an account") lands straight in the app with the
+    // default toy — there is no extra gate before the home screen. A full onboarding
+    // or an explicit sign-up does get the chooser, so she can pick before she arrives.
+    if (!o.withoutAccount && $('.ed-screen[data-screen="buddy"]')) {
+      setScreen('buddy');
+      renderBuddyChooser();
+      return;
+    }
+    transitionToApp();
+  }
+
+  /* ---------------- meet your buddy ---------------- */
+  let buddyPick = null;
+
+  function renderBuddyChooser() {
+    const B = global.FlowraBuddy;
+    const grid = $('#onbAvatars');
+    if (!B || !grid) return;
+    buddyPick = buddyPick || S.get().profile.buddy || 'momo';
+    if (!B.TOYS[buddyPick]) buddyPick = 'momo';
+    grid.innerHTML = (B.ORDER || Object.keys(B.TOYS)).map((id) => `
+      <button class="avatar-tile ${id === buddyPick ? 'is-on' : ''}" data-act="buddy-avatar" data-buddy="${id}"
+        aria-pressed="${id === buddyPick}" aria-label="${B.TOYS[id].name}">
+        ${B.svg(id, 40, id === buddyPick ? 'hello' : 'idle')}
+        <span>${B.TOYS[id].name}</span>
+      </button>`).join('');
+    const preview = $('#onbBuddyPreview');
+    if (preview) preview.innerHTML = B.svg(buddyPick, 132, 'hello');
+    const line = $('#onbBuddyLine');
+    if (line) line.textContent = `${B.TOYS[buddyPick].name} · ${B.TOYS[buddyPick].role}`;
+    const start = $('#onbBuddyStart');
+    if (start) {
+      start.innerHTML = `Start with ${B.TOYS[buddyPick].name} <svg width="15" height="15"><use href="#i-chev-r"/></svg>`;
+    }
+  }
+
+  function chooseBuddy(id) {
+    const B = global.FlowraBuddy;
+    if (!B || !B.TOYS[id]) return;
+    buddyPick = id;
+    S.update((st) => { st.profile.buddy = id; st.profile.buddyChosen = true; });
+    if (B.setToy) B.setToy(id, true);
+    renderBuddyChooser();
+    if (UI.feedback) UI.feedback('select');
+  }
+
+  function startWithBuddy() {
+    chooseBuddy(buddyPick || 'momo');
+    S.update((st) => { st.profile.buddyChosen = true; });
+    if (UI.feedback) UI.feedback('success');
     transitionToApp();
   }
 
@@ -345,7 +398,7 @@
   /* ------------------------------------------------------------
      NAVIGATION
      ------------------------------------------------------------ */
-  const PAGES = ['home', 'calendar', 'insights', 'settings'];
+  const PAGES = ['home', 'body', 'calendar', 'insights', 'settings'];
 
   /* ------------------------------------------------------------
      BACK BUTTON
@@ -464,6 +517,7 @@
       if (prev) { setScreen(prev, { remember: false }); return true; }
       if (currentEd === 'signup') { setScreen('login', { remember: false }); return true; }
     }
+    if (currentEd === 'buddy') { setScreen('onb5', { remember: false }); return true; }
     if (onbIndex > 0) { setScreen(ONB[onbIndex - 1], { remember: false }); return true; }
     return false;
   }
@@ -482,6 +536,7 @@
     try { history.replaceState(guardState() ? { flowra: GUARD } : history.state, '', '#' + page); } catch (e) { /* ignore */ }
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (page === 'calendar') UI.renderCalendar();
+    if (page === 'body' && UI.renderBody) UI.renderBody();
     if (page === 'insights') UI.renderAll();
     if (UI.sound) UI.sound('page');
     if (UI.haptic) UI.haptic('open');
@@ -513,6 +568,7 @@
   }
 
   global.FlowraApp = {
+    renderBuddyChooser, chooseBuddy, startWithBuddy,
     go, restart, showApp,
     handleAppBack, onboardingBack, bindBack, bindNativeBack,
     get screen() { return currentEd; },

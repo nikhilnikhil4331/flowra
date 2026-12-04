@@ -341,6 +341,29 @@
     </div>
   </section>
 
+  <!-- onboarding: meet your buddy -->
+  <section class="ed-screen" data-screen="buddy" aria-label="Choose your buddy">
+    <div class="ed-top">
+      <div class="ed-brand"><span class="dot"></span>flowra</div>
+    </div>
+    <div class="stage buddy-stage">
+      <div class="buddy-preview" id="onbBuddyPreview"></div>
+      <p class="buddy-preview-line" id="onbBuddyLine">Momo · Soft and steady</p>
+    </div>
+    <div class="ed-copy">
+      <p class="ed-kicker">Chapter six</p>
+      <h1 class="ed-title">Meet your <em>buddy.</em></h1>
+      <p class="ed-body">Ek soft toy jo aapke saath rahega — hello, khush, sochta hua, udaas. App ke andar har jagah dikhega, aur har sawaal ka jawab isi phone se dega. Kabhi bhi badal sakti ho.</p>
+      <div class="avatar-grid" id="onbAvatars" role="group" aria-label="Choose your buddy"></div>
+      <div class="ed-foot">
+        <div class="dots" data-dots><i></i><i></i><i></i><i></i><i></i><i class="on"></i></div>
+        <button class="btn-ed pink" id="onbBuddyStart" data-act="buddy-start">Start with Momo
+          <svg width="15" height="15"><use href="#i-chev-r"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
   <!-- auth: login -->
   <section class="ed-screen" data-screen="login" aria-label="Log in">
     <div class="ed-top">
@@ -348,14 +371,17 @@
       <button class="ed-skip" data-act="auth-skip">Skip</button>
     </div>
     <div class="auth-wrap">
-      <svg class="auth-leaf" viewBox="0 0 120 160" aria-hidden="true">
-        <path d="M60 150C56 110 56 70 62 34" stroke="#B9BB9E" stroke-width="1.4" fill="none"/>
-        <path d="M62 70C44 66 32 54 28 34c20 0 32 12 34 36z" fill="#B9BB9E"/>
-        <path d="M64 44c16-4 26-14 30-32-18 0-28 12-30 32z" fill="#C4C6AC"/>
-      </svg>
+      <figure class="auth-hero">
+        <img src="img/start.jpg" alt="A folded blush linen sheet beside a cup of chai in morning light" width="880" height="1173" decoding="async">
+        <figcaption>
+          <b>Thoda aaram, thoda apnapan.</b>
+          <span>Log karo, samjho, aur apne body ke saath naram raho. Sab kuch isi phone par rehta hai.</span>
+        </figcaption>
+      </figure>
       <div class="auth-card">
         <h1 class="auth-title">Welcome back.</h1>
         <p class="auth-sub">Your records live on this device. A local account just locks this profile to it — cloud sync is not part of this build.</p>
+        <p class="auth-sub hi">Aapka pura data sirf is phone me hai. Account sirf isi profile ko lock karta hai — kahin upload nahi hota.</p>
 
         <div class="auth-alt" style="margin-top:18px">
           <button class="btn-ed pink block" data-act="auth-skip">Continue without an account</button>
@@ -803,8 +829,8 @@
         <span class="chev"><svg width="18" height="18"><use href="#i-download"/></svg></span>
       </button>
       <div class="set-row">
-        <div class="lbl"><strong>Version</strong><small>Flowra 2.4.1 · cycle engine 1.0 · MIT</small></div>
-        <span class="pill-est">v2.4.1</span>
+        <div class="lbl"><strong>Version</strong><small>Flowra 2.5.0 · cycle engine 1.0 · MIT</small></div>
+        <span class="pill-est">v2.5.0</span>
       </div>
     </div>
     <p class="sr-note">Made for calm tracking. If something feels off with your cycle, talk to a clinician you trust.</p>
@@ -820,11 +846,74 @@
       <svg width="21" height="21" aria-hidden="true"><use href="#i-cal"/></svg>
       <span class="label">Calendar</span>
     </button>
+    <button class="tab" data-nav="body" aria-label="Body">
+      <svg width="21" height="21" aria-hidden="true"><use href="#i-heart"/></svg>
+      <span class="label">Body</span>
+    </button>
     <button class="tab" data-nav="insights" aria-label="Insights">
       <svg width="21" height="21" aria-hidden="true"><use href="#i-bulb"/></svg>
       <span class="label">Insights</span>
     </button>
   </nav>
+  <!-- ---------------- BODY: WEIGHT + FOOD ---------------- -->
+  <section class="page" id="page-body" aria-label="Body">
+    <header class="home-head">
+      <div>
+        <p class="greet">Weight, food, and your phase</p>
+        <h1 class="h1">Body</h1>
+        <button class="hello-buddy" data-act="open-buddy" aria-label="Ask your buddy">
+          <span data-buddy-mini data-size="26"></span>
+          <span id="bodyBuddyLine">ask about today's food</span>
+        </button>
+      </div>
+      <button class="icon-btn-round" data-act="open-settings" aria-label="Profile and settings">
+        <svg width="22" height="22"><use href="#i-user"/></svg>
+      </button>
+    </header>
+
+    <div class="w-card">
+      <div class="w-head">
+        <div class="w-left">
+          <p class="w-k">Weight</p>
+          <p class="w-now"><b id="wNow">—</b><small>kg</small></p>
+          <p class="w-sub" id="wSub">Log your weight to start a trend.</p>
+        </div>
+        <div class="w-bmi" id="wBmi"><b>—</b><small>BMI</small></div>
+      </div>
+      <svg class="w-spark" id="wSpark" viewBox="0 0 280 64" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="w-row">
+        <form class="w-form" id="wForm">
+          <input id="wInput" type="number" step="0.1" min="25" max="300" inputmode="decimal" placeholder="aaj ka weight" aria-label="Today's weight in kilograms">
+          <button class="btn-mini" type="submit">Add</button>
+        </form>
+        <button class="btn-mini" data-act="open-body-setup">Targets</button>
+      </div>
+      <p class="w-note" id="wNote">BMI is a rough screen, not a diagnosis.</p>
+    </div>
+
+    <div class="macro-card">
+      <div class="m-head">
+        <strong>Aaj ka target</strong>
+        <span class="pill-est" id="mGoal">est.</span>
+      </div>
+      <div class="m-bars" id="mBars"></div>
+      <p class="m-note" id="mNote">Height, age aur goal bharo — calorie aur protein estimate ban jayega.</p>
+    </div>
+
+    <div class="meals-head">
+      <strong>Khana — aaj</strong>
+      <span class="meals-sum" id="mealsSum"></span>
+      <button class="btn-mini" data-act="open-meal">+ Add</button>
+    </div>
+    <div class="meal-list" id="mealList"></div>
+    <p class="meal-empty" id="mealEmpty">Photo lagao, dish list se choose karo — protein, calories aur iron apne aap.</p>
+
+    <button class="plan-card" data-act="open-plan" aria-label="Food by phase">
+      <span class="plan-ico"><svg width="18" height="18"><use href="#i-leaf"/></svg></span>
+      <span class="plan-copy"><strong>Phase ke hisaab se khana</strong><small>Pre-period week, period days, week after</small></span>
+      <svg width="14" height="14" style="opacity:.4"><use href="#i-chev-r"/></svg>
+    </button>
+  </section>
 </main>
 
 <!-- ============================ SHEET ============================ -->
@@ -900,6 +989,87 @@
       <svg width="15" height="15" style="margin-right:6px"><use href="#i-clock"/></svg>Comfort timer
     </button>
     <button class="btn-wide" data-act="close-care">Got it</button>
+  </div>
+</section>
+
+<!-- ---------------- ADD A MEAL ---------------- -->
+<section class="sheet" id="meal" role="dialog" aria-modal="true" aria-labelledby="mealTitle" hidden>
+  <div class="sheet-grab"><i></i></div>
+  <div class="sheet-head">
+    <div>
+      <h2 class="sheet-date" id="mealTitle">Add a meal</h2>
+      <p class="sheet-sub">Photo aapke liye — numbers table se aate hain</p>
+    </div>
+    <button class="sheet-close" data-act="close-meal" aria-label="Close">
+      <svg width="17" height="17"><use href="#i-close"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body">
+    <label class="photo-drop" id="photoDrop">
+      <input type="file" accept="image/*" id="mealPhoto" hidden>
+      <span class="photo-empty" id="photoEmpty">
+        <svg width="20" height="20"><use href="#i-leaf"/></svg>
+        <b>Photo lagao</b>
+        <small>camera ya gallery — sirf is phone par</small>
+      </span>
+      <img id="photoPreview" alt="Your meal photo" hidden>
+    </label>
+    <p class="photo-note">Flowra photo ko pehchanta <b>nahi</b> hai — koi AI vision nahi, sab offline. Neeche list se dish chuno, protein/calories/iron bundled table se aayenge.</p>
+
+    <div class="field">
+      <label for="mealSearch">Dish chuno</label>
+      <input class="input" id="mealSearch" type="text" autocomplete="off" placeholder="dal, paneer, roti, egg…">
+    </div>
+    <div class="meal-picks" id="mealPicks" role="listbox" aria-label="Foods"></div>
+    <div class="portion-row" id="portionRow" role="group" aria-label="Portion"></div>
+    <p class="meal-picked" id="mealPicked">Kuch nahi chuna abhi.</p>
+  </div>
+  <div class="sheet-actions">
+    <button class="btn-quiet" data-act="close-meal">Cancel</button>
+    <button class="btn-wide" data-act="save-meal" id="mealSave" disabled>Add to today</button>
+  </div>
+</section>
+
+<!-- ---------------- BODY SETUP ---------------- -->
+<section class="sheet" id="bodySetup" role="dialog" aria-modal="true" aria-labelledby="bodySetupTitle" hidden>
+  <div class="sheet-grab"><i></i></div>
+  <div class="sheet-head">
+    <div>
+      <h2 class="sheet-date" id="bodySetupTitle">Your numbers</h2>
+      <p class="sheet-sub">Sirf estimate ke liye — koi medical advice nahi</p>
+    </div>
+    <button class="sheet-close" data-act="close-body-setup" aria-label="Close">
+      <svg width="17" height="17"><use href="#i-close"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body">
+    <div class="field-row">
+      <div class="field">
+        <label for="setHeight">Height (cm)</label>
+        <input class="input" id="setHeight" type="number" inputmode="numeric" min="100" max="230" placeholder="160">
+      </div>
+      <div class="field">
+        <label for="setAge">Age</label>
+        <input class="input" id="setAge" type="number" inputmode="numeric" min="11" max="90" placeholder="27">
+      </div>
+    </div>
+    <div class="field">
+      <label for="setTarget">Target weight (kg) — optional</label>
+      <input class="input" id="setTarget" type="number" step="0.1" inputmode="decimal" placeholder="62">
+    </div>
+    <div class="field">
+      <span class="field-label">Goal</span>
+      <div class="seg" id="setGoal" role="group" aria-label="Goal"></div>
+    </div>
+    <div class="field">
+      <span class="field-label">How active is a normal week?</span>
+      <div class="seg" id="setActivity" role="group" aria-label="Activity"></div>
+    </div>
+    <p class="w-note">Mifflin–St Jeor estimate. Calorie target ek range hai, rule nahi. Pregnancy, thyroid, diabetes ya eating-disorder history ho to kisi clinician se poochho — app kuch prescribe nahi karta.</p>
+  </div>
+  <div class="sheet-actions">
+    <button class="btn-quiet" data-act="close-body-setup">Cancel</button>
+    <button class="btn-wide" data-act="save-body-setup">Save</button>
   </div>
 </section>
 
@@ -1006,6 +1176,7 @@
 
 <script src="js/cycle.js"></script>
 <script src="js/store.js"></script>
+<script src="js/food.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/guide.js"></script>
 <script src="js/buddy.js"></script>

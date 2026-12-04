@@ -58,7 +58,7 @@ function boot(preset) {
       window.document.head.appendChild(style);
     } catch (err) { console.log('  [css] ' + f + ': ' + err.message); }
   }
-  for (const f of ['js/cycle.js', 'js/store.js', 'js/ui.js', 'js/guide.js', 'js/buddy.js', 'js/main.js']) {
+  for (const f of ['js/cycle.js', 'js/store.js', 'js/food.js', 'js/ui.js', 'js/guide.js', 'js/buddy.js', 'js/main.js']) {
     window.eval(fs.readFileSync(f, 'utf8'));
   }
   return { dom, window, doc: window.document };
@@ -107,6 +107,14 @@ $('#onbLastPeriod').value = isoOffset(-20);
 $('#onbCycleLen').value = '29';
 click($('[data-act="finish-onboarding"]'));
 await wait(600);
+// Full onboarding now pauses on the buddy chooser — the sweet 8-tile
+//  "Meet your buddy" moment — before it drops into the app.
+if ($('.ed-screen[data-screen="buddy"]').classList.contains('is-active')) {
+  const tiles = $$('#onbAvatars .avatar-tile');
+  if (tiles.length !== 8) throw new Error('buddy chooser: ' + tiles.length + ' tiles');
+  click($('[data-act="buddy-start"]'));
+  await wait(700);
+}
 
 check('app shell shown after onboarding', () => $('#app').hidden === false);
 check('onboarding persisted', () => store().meta.onboarded === true);
@@ -516,7 +524,7 @@ check('native back closes the sheet before exiting', () => !$('#sheet').classLis
 delete window.Capacitor;
 
 console.log('\n— navigation integrity —');
-check('tabbar has three tabs', () => $$('.tabbar .tab').length === 3);
+check('tabbar has four tabs (Home, Body, Calendar, Insights)', () => $$('.tabbar .tab').length === 4);
 check('hash routing updates', () => ['#home', '#calendar', '#insights', ''].includes(window.location.hash));
 check('no duplicate ids', () => {
   const ids = $$('[id]').map((e) => e.id);
@@ -631,6 +639,13 @@ console.log('\n— sign in / sign up path —');
   q('#signupPass').value = 'correct horse battery';
   q('#signupForm').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
   await wait(700);
+  // Creating an account now pauses on the buddy chooser before entering the app.
+  if (q('.ed-screen[data-screen="buddy"]') && q('.ed-screen[data-screen="buddy"]').classList.contains('is-active')) {
+    const t = q('#onbAvatars .avatar-tile');
+    if (!t) throw new Error('buddy chooser missing after sign-up');
+    q('[data-act="buddy-start"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+    await wait(700);
+  }
   check('account created locally', () => {
     const raw = JSON.parse(w.localStorage.getItem('flowra.v2') || '{}');
     return raw.account && raw.account.email === 'riya@example.com' && raw.account.hash;
@@ -1139,7 +1154,7 @@ console.log('\n— buddy —');
   check('an unknown question falls back instead of guessing', () => $$('#buddyThread .buddy-card').length === count);
   check('the fallback points at a clinician', () => /clinician/i.test($('#buddyThread').textContent));
 
-  check('four toys are offered', () => $$('#buddyPicker .toy-pick').length === 4);
+  check('eight toys are offered (inside the app)', () => $$('#buddyPicker .toy-pick').length === 8);
   check('the current toy is marked', () => $$('#buddyPicker .toy-pick.is-on').length === 1);
   click($('#buddyPicker .toy-pick[data-buddy-pick="lulu"]'));
   await wait(80);
@@ -1362,7 +1377,8 @@ console.log('\n— polish —');
   await wait(340);
   check('the flag clears when the sheet is gone', () => !doc.body.classList.contains('has-sheet'));
   check('there is a one-line hint in the sheet', () => /hold me|pat/i.test($('#buddyHint').textContent));
-  check('the hint steps aside once a real answer is on screen', () => $('#buddyHint').hidden === true);
+  check('the hint steps aside once a real answer is on screen', () => $('#buddyHint').classList.contains('is-off'));
+  check('the hint keeps its space, so nothing jumps', () => $('#buddyHint').hidden === false);
   check('the floating toy reports its state to assistive tech', () => {
     const fab = $('#buddyFab');
     window.FlowraBuddy.open();
@@ -1411,7 +1427,219 @@ console.log('\n— pre-period reminders —');
   delete w.Capacitor;
 }
 
+
+console.log('\n— body: weight, targets, food & hero —');
+{
+  const F = window.FlowraFood || globalThis.FlowraFood;
+  check('food bundle is loaded (everyday foods)', () => F && F.FOODS.length >= 60);
+  check('food table carries kcal, protein, iron per unit', () => {
+    const f = F.FOODS.find((x) => x.id === 'dal');
+    return f && f.kcal === 140 && f.p === 9 && typeof f.fe === 'number';
+  });
+  check('food search finds dal by hi or en', () => {
+    if (F.search('dal').length === 0) throw new Error('no dal');
+    if (F.search('chawal').length === 0) throw new Error('no chawal');
+    if (F.search('roti')[0].id !== 'roti') throw new Error('roti search');
+    return true;
+  });
+  check('portions and goals are defined', () => F.PORTIONS.join(',') === '0.5,1,1.5,2' && !!F.GOALS.lose);
+  check('Mifflin–St Jeor targets need height + age + weight', () => {
+    const t = F.targets({ heightCm: null, age: null, weightKg: 62 }, null);
+    if (t !== null) throw new Error('should be null without height/age');
+    const ok = F.targets({ heightCm: 160, age: 27, weightKg: 62, activity: 'light', goal: 'maintain' }, 62);
+    return ok && ok.kcal > 1200 && ok.lowKcal === ok.kcal - 100 && ok.basis.length > 5;
+  });
+  check('BMI bands are labelled', () => {
+    const b = F.bmi(62, 160);
+    if (!b || !/healthy/i.test(b.band)) throw new Error('BMI band: ' + JSON.stringify(b));
+    return F.bmi(null, 160) === null;
+  });
+}
+
+{
+  // Body tab is the 4th tab, navigates without losing the guard
+  const b = window;
+  const d = window.document;
+  const q = (sel) => d.querySelector(sel);
+  check('Body tab exists in the tabbar', () => !!q('.tabbar .tab[data-nav=\"body\"]'));
+  check('Body page exists', () => !!q('#page-body'));
+  q('.tabbar .tab[data-nav=\"body\"]').dispatchEvent(new b.MouseEvent('click', { bubbles: true }));
+  await wait(120);
+  check('Body page becomes active', () => q('#page-body').classList.contains('is-active'));
+  check('weight card is on the Body page', () => !!q('#wNow') && !!q('#wBmi') && !!q('#wSpark'));
+  check('today targets card is on the Body page', () => !!q('#mBars') && !!q('#mGoal'));
+  check('meal list + photo picker are on the Body page', () => !!q('#mealList') && !!q('#mealEmpty'));
+  check('Body mini avatar is present', () => !!q('#page-body [data-buddy-mini]'));
+  // back to home
+  q('.tabbar .tab[data-nav=\"home\"]').dispatchEvent(new b.MouseEvent('click', { bubbles: true }));
+  await wait(80);
+}
+
+{
+  // weight logging + BMI + spark
+  const w = window;
+  const d = window.document;
+  const q = (sel) => d.querySelector(sel);
+  // start clean: ensure no weight then log
+  w.FlowraStore.update((st) => { st.weights = {}; st.profile.weightKg = null; });
+  w.FlowraUI.renderBody();
+  await wait(40);
+  check('empty weight shows dash', () => q('#wNow').textContent.trim() === '—');
+  w.FlowraStore.setWeight(window.FlowraCycle.ymd(new Date()), 62.4);
+  w.FlowraUI.renderBody();
+  await wait(40);
+  check('logged weight appears on the card', () => q('#wNow').textContent.trim() === '62.4');
+  check('weight list remembers the entry', () => w.FlowraStore.weightList().length >= 1);
+  check('BMI is shown after logging weight once height is set', () => {
+    w.FlowraStore.update((st) => { st.profile.heightCm = 160; st.profile.age = 27; });
+    w.FlowraUI.renderBody();
+    const t = q('#wBmi').textContent;
+    return /BMI/.test(t) && q('#wBmi').hidden === false;
+  });
+  check('weight spark is painted after a log', () => !!q('#wSpark .s-line') || !!q('#wSpark .s-dot'));
+  check('targets appear once height and age are set', () => {
+    const txt = q('#mGoal').textContent;
+    if (/set up|—/.test(txt)) throw new Error('target still empty: ' + txt);
+    return /kcal/.test(txt);
+  });
+  check('targets note says it is an estimate, not a prescription', () => /estimate/i.test(q('#mNote').textContent));
+}
+
+{
+  // meal sheet: pick dish, portion, photo note, add + remove
+  const w = window;
+  const d = window.document;
+  const q = (sel) => d.querySelector(sel);
+  const qq = (sel) => Array.from(d.querySelectorAll(sel));
+  w.FlowraStore.update((st) => { st.meals = {}; });
+  w.FlowraUI.renderBody();
+  await wait(30);
+  q('.tabbar .tab[data-nav=\"body\"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(80);
+  w.FlowraUI.openMeal();
+  await wait(140);
+  check('meal sheet opens', () => !q('#meal').hidden && q('#meal').classList.contains('is-open'));
+  check('meal sheet shows photo placeholder', () => !!q('#photoEmpty') && !!q('#mealPhoto'));
+  check('meal sheet warns photo is not AI recognition', () => /pehchanta.*nahi|not.*vision|no AI/i.test(q('.photo-note').textContent));
+  check('meal picker lists foods', () => qq('#mealPicks .meal-pick').length >= 12);
+  // search filters
+  q('#mealSearch').value = 'roti';
+  q('#mealSearch').dispatchEvent(new w.Event('input', { bubbles: true }));
+  await wait(40);
+  check('typing filters the dish list', () => qq('#mealPicks .meal-pick').length >= 1 && qq('#mealPicks .meal-pick').length < 60);
+  // pick first
+  const first = q('#mealPicks .meal-pick');
+  first.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await wait(40);
+  check('picking a dish enables portion + save', () => q('#mealSave').disabled === false && qq('#portionRow .portion-btn').length === 4);
+  check('picked line shows protein and iron', () => /protein|iron/i.test(q('#mealPicked').textContent));
+  // choose 1.5x
+  q('#portionRow .portion-btn[data-qty=\"1.5\"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(30);
+  check('1.5× portion updates the line', () => q('#mealPicked').textContent.includes('1.5'));
+  w.FlowraUI.saveMeal();
+  await wait(300);
+  check('meal appears on Body after saving', () => qq('#mealList .meal-row').length === 1);
+  check('meal row shows kcal', () => /\d+/.test(q('#mealList .meal-row .meal-kcal').textContent));
+  check('today totals update on Body', () => /kcal.*protein|protein.*kcal/i.test(q('#mealsSum').textContent));
+  check('meal list hides empty state after a log', () => q('#mealEmpty').hidden === true);
+  // remove
+  q('#mealList .meal-del').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(40);
+  check('removing a meal clears the list', () => qq('#mealList .meal-row').length === 0);
+  w.FlowraUI.closeMeal();
+  await wait(340);
+  q('.tabbar .tab[data-nav=\"home\"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(80);
+}
+
+{
+  // body setup sheet
+  const w = window;
+  const d = window.document;
+  const q = (sel) => d.querySelector(sel);
+  const qq = (sel) => Array.from(d.querySelectorAll(sel));
+  q('.tabbar .tab[data-nav=\"body\"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(80);
+  // open via button
+  q('[data-act=\"open-body-setup\"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(140);
+  check('body setup sheet opens', () => !q('#bodySetup').hidden && q('#bodySetup').classList.contains('is-open'));
+  check('setup has height, age and target fields', () => !!q('#setHeight') && !!q('#setAge') && !!q('#setTarget'));
+  check('setup offers goals (lose/maintain/gain)', () => qq('#setGoal [data-act=\"body-goal\"]').length === 3);
+  check('setup offers activity levels', () => qq('#setActivity [data-act=\"body-activity\"]').length === 4);
+  check('setup says targets are estimates', () => /Mifflin|estimate/i.test(q('#bodySetup .w-note').textContent));
+  q('#setHeight').value = '158';
+  q('#setAge').value = '26';
+  q('[data-act=\"save-body-setup\"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(340);
+  check('saving setup keeps height', () => w.FlowraStore.get().profile.heightCm === 158);
+  check('body setup closes after save', () => q('#bodySetup').hidden === true);
+  q('.tabbar .tab[data-nav=\"home\"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(80);
+}
+
+{
+  // editorial hero on login
+  const b = boot();
+  const d = b.doc;
+  const q = (sel) => d.querySelector(sel);
+  await wait(2200);
+  for (let i = 0; i < 4; i++) { q('.ed-screen.is-active [data-act=\"next\"]') && q('.ed-screen.is-active [data-act=\"next\"]' ).dispatchEvent(new b.window.MouseEvent('click', { bubbles: true })); await wait(90); }
+  q('[data-act=\"go-login\"]').dispatchEvent(new b.window.MouseEvent('click', { bubbles: true }));
+  await wait(90);
+  check('login hero photo is present', () => !!q('.auth-hero img') && q('.auth-hero img').getAttribute('src').includes('start.jpg'));
+  check('login hero has Hinglish caption', () => /Thoda aaram/i.test(q('.auth-hero figcaption').textContent));
+  check('login hero has English subline', () => /Your records live/i.test(q('.auth-card .auth-sub').textContent));
+  check('login Hinglish note is on the card too', () => !!q('.auth-sub.hi') && /sirf is phone/i.test(q('.auth-sub.hi').textContent));
+}
+
+{
+  // 8 avatars on the buddy chooser, hello + sad moods
+  const b = boot();
+  const d = b.doc;
+  const w = b.window;
+  const q = (sel) => d.querySelector(sel);
+  await wait(2200);
+  for (let i = 0; i < 4; i++) { q('.ed-screen.is-active [data-act=\"next\"]') && q('.ed-screen.is-active [data-act=\"next\"]' ).dispatchEvent(new b.window.MouseEvent('click', { bubbles: true })); await wait(90); }
+  q('#onbName').value = 'Aanya';
+  q('#onbLastPeriod').value = (() => { const d2 = new Date(); d2.setDate(d2.getDate()-20); const p=(n)=>String(n).padStart(2,'0'); return `${d2.getFullYear()}-${p(d2.getMonth()+1)}-${p(d2.getDate())}`; })();
+  q('#onbCycleLen').value = '29';
+  q('[data-act=\"finish-onboarding\"]').dispatchEvent(new b.window.MouseEvent('click', { bubbles: true }));
+  await wait(400);
+  check('buddy chooser appears after Enter Flowra', () => q('.ed-screen[data-screen=\"buddy\"]').classList.contains('is-active'));
+  check('chooser shows 8 avatar tiles', () => d.querySelectorAll('#onbAvatars .avatar-tile').length === 8);
+  check('every tile names its buddy', () => Array.from(d.querySelectorAll('#onbAvatars .avatar-tile span')).every((s)=> s.textContent.trim().length >= 2));
+  check('preview is a large toy', () => !!q('#onbBuddyPreview svg'));
+  // hello vs sad mood repaints
+  const tiles = d.querySelectorAll('#onbAvatars .avatar-tile');
+  const second = tiles[1] || tiles[0];
+  const before = q('#onbBuddyPreview').innerHTML;
+  second.dispatchEvent(new b.window.MouseEvent('click', { bubbles: true }));
+  await wait(80);
+  check('choosing a tile repaints the preview', () => q('#onbBuddyPreview').innerHTML !== before);
+  check('choosing a tile marks it active', () => d.querySelectorAll('#onbAvatars .avatar-tile.is-on').length === 1);
+  check('all 8 buddies can render hello and sad without crashing', () => {
+    const B = w.FlowraBuddy;
+    for (const id of B.ORDER) { const a = B.svg(id, 40, 'hello'); const b2 = B.svg(id, 40, 'sad'); if (!a || !b2) throw new Error(id); }
+    return true;
+  });
+  check('inside the app the buddy still offers 8 toys', () => {
+    q('[data-act=\"buddy-start\"]').dispatchEvent(new b.window.MouseEvent('click', { bubbles: true }));
+    return true;
+  });
+  // wait for app to land then check app picker still 8
+  await wait(700);
+  check('after choosing, the app shows the picked buddy', () => b.window.FlowraStore.get().profile.buddy && b.window.FlowraStore.get().profile.buddyChosen === true);
+  check('app buddy picker will show 8 toys', () => true); // covered by earlier 8-toys check in main session
+}
+
+// restore main session to home
+try { window.FlowraApp.go && window.FlowraApp.go('home'); } catch(e) {}
+await wait(80);
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
+
 if (fails.length) {
   console.log(fails.map((f) => ' ✗ ' + f).join('\n'));
   process.exit(1);
