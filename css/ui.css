@@ -2819,3 +2819,188 @@ body.has-sheet .buddy-whisper { opacity: 0; transform: translateY(6px) scale(.98
 @media (prefers-reduced-motion: reduce) {
   #page-body.is-active .body-figure .fig-img.is-active { animation: none; }
 }
+
+/* ============================================================
+   BODY — v2.12 bigger buttons, clear, organised, stylish
+   suggestions, better UI, more animation (user: thode bade button)
+   ============================================================ */
+#page-body .w-card { gap: 18px; }
+#page-body .w-row { gap: 12px; }
+#page-body .w-form { gap: 10px; }
+#page-body #wInput {
+  min-height: 48px;
+  border-radius: 16px;
+  font-size: 15px;
+  padding: 0 16px;
+}
+#page-body .w-row .btn-mini,
+#page-body .meals-head .btn-mini {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 14px;
+  box-shadow: 0 6px 14px rgba(245,44,135,.12), 0 2px 6px rgba(52,54,56,.04);
+  transition: transform 160ms var(--e-out), box-shadow 160ms;
+}
+#page-body .w-row .btn-mini:hover,
+#page-body .meals-head .btn-mini:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px rgba(245,44,135,.16);
+}
+#page-body .w-row .btn-mini:active,
+#page-body .meals-head .btn-mini:active {
+  transform: scale(.97);
+}
+#page-body .w-row .btn-mini[type="submit"] {
+  background: var(--hotpink-fill);
+  color: #fff;
+}
+/* organise sections: add clear headers */
+#page-body .macro-card,
+#page-body .suggest-card,
+#page-body .history-card {
+  padding: 18px 18px 16px;
+}
+#page-body .m-head strong::before,
+#page-body .s-head strong::before,
+#page-body .h-head strong::before {
+  content: "";
+  display: inline-block;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--hotpink);
+  margin-right: 8px;
+  vertical-align: middle;
+  opacity: .9;
+}
+
+/* stylish suggestions — premium cards */
+#page-body .s-list {
+  display: grid;
+  gap: 12px;
+}
+#page-body .s-list > div {
+  position: relative;
+  padding: 14px 14px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--raised) 0%, var(--bg) 100%);
+  border: 1px solid rgba(52,54,56,.06);
+  box-shadow: 0 6px 16px rgba(52,54,56,.04);
+  transition: transform 180ms var(--e-out), box-shadow 180ms;
+  overflow: hidden;
+}
+#page-body .s-list > div::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 4px;
+  background: linear-gradient(180deg, #EA0A6D, #FF8A8E);
+  opacity: .9;
+}
+#page-body .s-list > div:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(52,54,56,.08);
+}
+#page-body .s-list strong {
+  font-size: 14.5px;
+}
+#page-body .s-list small {
+  font-size: 11.5px;
+}
+#page-body .s-list .btn-mini {
+  margin-top: 10px;
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 13px;
+  width: 100%;
+  justify-content: center;
+}
+/* better UI: meals */
+#page-body .meal-list > div {
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: var(--raised);
+  border: 1px solid rgba(52,54,56,.05);
+  box-shadow: 0 4px 12px rgba(52,54,56,.03);
+  transition: transform 160ms;
+}
+#page-body .meal-list > div:hover { transform: translateY(-1px); }
+
+/* animations */
+#page-body .w-card,
+#page-body .macro-card,
+#page-body .suggest-card,
+#page-body .history-card,
+#page-body .meals-head {
+  animation: cardIn 420ms var(--e-out) both;
+}
+#page-body .macro-card { animation-delay: 60ms; }
+#page-body .suggest-card { animation-delay: 120ms; }
+#page-body .meals-head { animation-delay: 180ms; }
+#page-body .history-card { animation-delay: 240ms; }
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #page-body .w-card,
+  #page-body .macro-card,
+  #page-body .suggest-card,
+  #page-body .history-card,
+  #page-body .meals-head { animation: none; }
+}
+
+/* avatar playful — more active */
+.buddy-fab {
+  animation: fabFloat 3.2s ease-in-out infinite;
+}
+@keyframes fabFloat {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+.buddy-fab.is-pat {
+  animation: fabBounce 520ms var(--e-spring);
+}
+@keyframes fabBounce {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.12) rotate(-3deg); }
+  60% { transform: scale(0.96) rotate(2deg); }
+  100% { transform: scale(1); }
+}
+.buddy-avatar .toy {
+  animation: toyBreathe 3.6s ease-in-out infinite;
+}
+@keyframes toyBreathe {
+  0%,100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-1px) scale(1.02); }
+}
+.buddy-mini {
+  display: inline-block;
+  animation: miniWiggle 4.5s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+.buddy-mini:nth-child(2) { animation-delay: .6s; }
+.buddy-mini:nth-child(3) { animation-delay: 1.2s; }
+@keyframes miniWiggle {
+  0%,88%,100% { transform: rotate(0); }
+  92% { transform: rotate(-6deg); }
+  96% { transform: rotate(6deg); }
+}
+.buddy-whisper {
+  animation: whisperPop 340ms var(--e-out);
+}
+@keyframes whisperPop {
+  from { opacity: 0; transform: translateY(6px) scale(.96); }
+  to { opacity: 1; transform: none; }
+}
+/* masti: buddy does peek */
+.buddy-fab.is-peek {
+  animation: peek 700ms var(--e-out);
+}
+@keyframes peek {
+  0% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-8px) scale(1.08) rotate(-4deg); }
+  60% { transform: translateY(2px) scale(.98) rotate(2deg); }
+  100% { transform: translateY(0) scale(1); }
+}

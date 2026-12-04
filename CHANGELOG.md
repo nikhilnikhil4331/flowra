@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.12.0] — 2026-12-04
+
+Body bigger buttons + organised + stylish suggestions + better UI + animations + playful avatar (user: thode bade button, clear, organis, stylish suggestions, aachi UI, animation, avatar active/playful/masti).
+
+### Added
+- **Body bigger & clear buttons:** `#page-body .w-row .btn-mini` + `meals-head` 44px 14px 600 shadow + hover lift + active scale, `#wInput` 48px 16px, `w-card` gap 18px.
+- **Organised & stylish suggestions:** `s-list` grid 12px gap, card 14px pad 16px radius gradient bg + left 4px hotpink border + hover lift, title 14.5px, full-width Add 38px.
+- **Better UI + animation:** `cardIn` 420ms stagger (macro 60ms/suggest 120ms/meals 180ms/history 240ms), `fabFloat` 3.2s, `toyBreathe` 3.6s, `miniWiggle` 4.5s, `whisperPop` 340ms, `peek` 700ms, shimmer hover.
+- **Avatar playful masti:** `js/buddy.js` `masti()` + `MASTI` 6 Hinglish lines (weight log pe naach, garden-garden, peekaboo), `fab is-pat/is-peek` + hearts, `startMasti` 32s interval (45% chance) + body button click triggers masti('body'), `setState happy` + mini wiggle reset.
+
 ## [2.11.2] — 2026-12-04
 
 Body only in Body — not everywhere (user: body wala part har jagah aa raha hai, neeche sabke).
