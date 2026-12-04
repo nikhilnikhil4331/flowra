@@ -5,7 +5,7 @@ record kept on your own device — no account, no server, no tracking.
 
 [![CI](https://github.com/nikhilnikhil4331/flowra/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nikhilnikhil4331/flowra/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3B3B33.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.5.0-EA0A6D.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.6.0-EA0A6D.svg)](CHANGELOG.md)
 [![Installable PWA](https://img.shields.io/badge/PWA-installable-F0F0F2.svg)](manifest.webmanifest)
 
 ![Flowra screens](shots/flowra-ui-board.png)
@@ -117,7 +117,7 @@ CI builds the APK on every push that touches the app and attaches it to releases
 npm test              # 19 cycle-engine tests, zero dependencies
 npm run lint:css      # balanced CSS, no orphan declarations
 npm install           # jsdom, only for the DOM test (Node 22.22+)
-npm run test:dom      # 373 checks against the real markup
+npm run test:dom      # 391 checks against the real markup
 npm run check         # all three
 ```
 
@@ -168,7 +168,7 @@ flowra/
 │   └── app.js               legacy logic for life.html
 ├── tests/cycle.test.mjs     19 engine tests (node --test, no dependencies)
 ├── tools/
-│   ├── smoke-dom.mjs        373-check DOM smoke test (needs jsdom)
+│   ├── smoke-dom.mjs        391-check DOM smoke test (needs jsdom)
 │   ├── build-www.mjs        builds www/ for the Android shell + syncs the version
 │   ├── make-android-assets.py  launcher icons, splash screens, status-bar icon
 │   ├── css-check.mjs        structural CSS check

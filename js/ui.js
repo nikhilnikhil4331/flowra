@@ -48,7 +48,8 @@
     calMonth: new Date().getMonth(),
     sheetDate: null,
     sheetDraft: null,
-    openHistoryRow: null
+    openHistoryRow: null,
+    foodHistoryOpen: null
   };
 
   let els = {};
@@ -1462,10 +1463,126 @@
     }
   }
 
+  function historyLabel(iso) {
+    const today = C.ymd(new Date());
+    const yest = C.addDays(today, -1);
+    if (iso === today) return 'Aaj';
+    if (iso === yest) return 'Kal';
+    const d = C.parseISO(iso);
+    if (!d) return iso.slice(5);
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  }
+
+  function historyLongLabel(iso) {
+    const d = C.parseISO(iso);
+    if (!d) return iso;
+    const wd = d.toLocaleDateString(undefined, { weekday: 'short' });
+    const md = d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    const today = C.ymd(new Date());
+    const yest = C.addDays(today, -1);
+    const tag = iso === today ? 'Aaj' : iso === yest ? 'Kal' : wd;
+    return `${tag} · ${md}`;
+  }
+
+  function renderFoodHistory() {
+    const bars = $('#hBars');
+    const list = $('#hList');
+    const avgPill = $('#hAvg');
+    const note = $('#hNote');
+    const F = foodAPI();
+    if (!bars || !list || !F) return;
+
+    const today = C.ymd(new Date());
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const iso = C.addDays(today, -i);
+      const meals = (store().meals && store().meals[iso]) || [];
+      const totals = F.totals(meals);
+      days.push({ iso, meals, totals, isToday: iso === today });
+    }
+
+    const t = targetsForToday();
+    const targetKcal = t ? t.kcal : 0;
+    const maxKcal = Math.max(1, ...days.map((d) => d.totals.kcal), targetKcal, 400);
+    const daysWithFood = days.filter((d) => d.totals.kcal > 0);
+    const totalKcal = days.reduce((s, d) => s + d.totals.kcal, 0);
+    const totalP = Math.round(days.reduce((s, d) => s + d.totals.p, 0) * 10) / 10;
+    const totalFe = Math.round(days.reduce((s, d) => s + d.totals.fe, 0) * 10) / 10;
+    const avgKcal = daysWithFood.length ? Math.round(totalKcal / daysWithFood.length) : 0;
+
+    // pill
+    if (avgPill) {
+      if (!daysWithFood.length) avgPill.textContent = '—';
+      else avgPill.textContent = `Avg ${avgKcal} kcal · ${daysWithFood.length}/7 din`;
+    }
+    if (note) {
+      if (!daysWithFood.length) note.textContent = 'Abhi koi khana logged nahi — aaj se add karo, 7 din ka graph ban jayega.';
+      else note.textContent = `7 din me ${totalKcal} kcal · ${totalP} g protein · ${totalFe} mg iron. Bar target dikhata hai, photo wale din me thumb dikhega.`;
+    }
+
+    // bars
+    const targetPct = targetKcal ? Math.min(100, Math.round((targetKcal / maxKcal) * 100)) : 0;
+    bars.innerHTML = days.map((d) => {
+      const pct = d.totals.kcal ? Math.max(6, Math.round((d.totals.kcal / maxKcal) * 100)) : 0;
+      const h = d.totals.kcal ? pct : 0;
+      return `<div class="h-col ${d.isToday ? 'is-today' : ''} ${d.totals.kcal ? '' : 'is-empty'}" data-h-col="${d.iso}">
+        <div class="h-track">
+          ${d.totals.kcal ? `<div class="h-fill" style="height:${h}%"></div>` : ''}
+          ${targetKcal && targetPct ? `<span class="h-target" style="bottom:${targetPct}%"></span>` : ''}
+        </div>
+        <span class="h-label">${escapeHtml(historyLabel(d.iso))}</span>
+        <small class="h-kcal">${d.totals.kcal ? d.totals.kcal : '—'}</small>
+      </div>`;
+    }).join('');
+
+    // list rows
+    list.innerHTML = days.slice().reverse().map((d) => {
+      const isOpen = view.foodHistoryOpen === d.iso;
+      const hasMeals = d.meals.length > 0;
+      const thumbs = d.meals.filter((m) => m.photo).slice(0, 4).map((m) =>
+        `<img class="h-thumb" src="${escapeHtml(m.photo)}" alt="" loading="lazy">`).join('');
+      const emptyThumb = !thumbs && hasMeals
+        ? `<span class="h-thumb is-empty"><svg width="14" height="14"><use href="#i-leaf"/></svg></span>` : '';
+      const dishSummary = hasMeals
+        ? d.meals.map((m) => {
+            const f = F.BY_ID[m.dish];
+            const name = f ? f.name : m.dish;
+            const it = F.item(m);
+            return `${escapeHtml(name)}${m.qty !== 1 ? ' ×' + m.qty : ''}`;
+          }).join(' · ')
+        : '<small>— no entry</small>';
+      const kcalLine = hasMeals
+        ? `${d.totals.kcal} kcal · ${d.totals.p} g protein · ${d.totals.fe} mg iron`
+        : '—';
+      const expandedMeals = isOpen && hasMeals
+        ? `<div class="h-expanded">${d.meals.map((m) => {
+            const f = F.BY_ID[m.dish];
+            const it = F.item(m);
+            const name = f ? f.name : m.dish;
+            return `<div class="meal-row" style="box-shadow:var(--el-sunken-sm);background:var(--bg);">
+              ${m.photo ? `<img class="meal-thumb" src="${escapeHtml(m.photo)}" alt="">`
+                        : `<span class="meal-thumb is-empty"><svg width="16" height="16"><use href="#i-leaf"/></svg></span>`}
+              <div class="meal-copy"><b>${escapeHtml(name)}</b><small>${it.qty} × ${f ? f.unit : ''} · ${it.p} g P · ${it.fe} mg Fe</small></div>
+              <span class="meal-kcal">${it.kcal}</span>
+            </div>`;
+          }).join('')}</div>` : '';
+      return `<div class="h-day ${d.isToday ? 'is-today' : ''} ${isOpen ? 'is-open' : ''}" data-h-day="${d.iso}" role="button" tabindex="0" aria-expanded="${isOpen}">
+        <div class="h-day-head">
+          <b>${escapeHtml(historyLongLabel(d.iso))}</b>
+          <span>${hasMeals ? `<b>${escapeHtml(kcalLine)}</b>` : kcalLine} · ${d.meals.length} dish${d.meals.length !== 1 ? 'es' : ''}</span>
+        </div>
+        ${hasMeals ? `<div class="h-thumbs">${thumbs}${emptyThumb}</div>` : ''}
+        <div class="h-dishes">${dishSummary}</div>
+        ${expandedMeals}
+      </div>`;
+    }).join('');
+  }
+
   function renderBody() {
     renderWeight();
     renderTargets();
     renderMeals();
+    renderFoodHistory();
   }
 
   /* ---------------- the meal sheet ---------------- */
@@ -1870,12 +1987,31 @@
         renderHistory();
         return;
       }
+
+      const hDay = e.target.closest('[data-h-day]');
+      if (hDay) {
+        const iso = hDay.dataset.hDay;
+        view.foodHistoryOpen = view.foodHistoryOpen === iso ? null : iso;
+        renderFoodHistory();
+        feedback('tap');
+        return;
+      }
     });
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (closeTopLayer()) return;
         if (els.sheet.classList.contains('is-open')) closeSheet();
+      }
+      if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.closest && e.target.closest('[data-h-day]')) {
+        e.preventDefault();
+        const hDay = e.target.closest('[data-h-day]');
+        const iso = hDay && hDay.dataset.hDay;
+        if (iso) {
+          view.foodHistoryOpen = view.foodHistoryOpen === iso ? null : iso;
+          renderFoodHistory();
+          feedback('tap');
+        }
       }
     });
 
@@ -2969,7 +3105,7 @@
     openCare, closeCare, closeTopLayer, syncSheetFlag, sound, haptic, feedback, renderFaces, renderMoodPreview, renderMood,
     openTimer, closeTimer, bindTimer, timerStart, timerPause, timerReset, timerRender, timer,
     renderLateCard, renderPlanCard, renderPlan, openPlan, closePlan, planOpen, phaseKey, renderCarePlanList,
-    renderBody, openMeal, closeMeal, saveMeal, openBodySetup, closeBodySetup, saveBodySetup, mealDraft,
+    renderBody, renderFoodHistory, historyLabel, historyLongLabel, openMeal, closeMeal, saveMeal, openBodySetup, closeBodySetup, saveBodySetup, mealDraft,
     pushNotification, renderNotifyStatus, refreshNativePermission, scheduleNativeDaily,
     scheduleNativeReminders, refreshReminderSchedule, renderReminderPlan, reminderClock, upcomingReminders
   };

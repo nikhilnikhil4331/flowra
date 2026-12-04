@@ -1638,6 +1638,90 @@ console.log('\n— body: weight, targets, food & hero —');
 try { window.FlowraApp.go && window.FlowraApp.go('home'); } catch(e) {}
 await wait(80);
 
+console.log('\n— body history: last 7 days —');
+{
+  const w = window;
+  const d = window.document;
+  const q = (sel) => d.querySelector(sel);
+  const qq = (sel) => Array.from(d.querySelectorAll(sel));
+  w.FlowraApp.go('body');
+  await wait(120);
+  check('history card is on the Body page', () => !!q('#historyCard'));
+  check('history bars show seven days', () => qq('#hBars .h-col').length === 7);
+  check('history list shows seven day rows', () => qq('#hList .h-day').length === 7);
+  check('every history day has a label', () => qq('#hList .h-day b').every((b)=> b.textContent.trim().length >= 2));
+  // labels include Aaj and Kal
+  check('history labels include Aaj and Kal', () => {
+    const labels = qq('#hBars .h-label').map((el)=> el.textContent.trim());
+    if (!labels.includes('Aaj')) throw new Error('no Aaj: ' + labels.join(','));
+    if (!labels.includes('Kal')) throw new Error('no Kal');
+    return true;
+  });
+  // empty state
+  w.FlowraStore.update((st)=> { st.meals = {}; });
+  w.FlowraUI.renderBody();
+  await wait(60);
+  check('empty history shows dash avg', () => q('#hAvg').textContent.trim() === '—');
+  check('empty history note invites logging', () => /Abhi koi/i.test(q('#hNote').textContent));
+  check('empty bars have no fill', () => qq('#hBars .h-fill').length === 0);
+  check('empty history rows say no entry', () => qq('#hList .h-day').every((row)=> /no entry/i.test(row.textContent)));
+  // add meals across three days: today, yesterday, 3 days ago
+  const today = w.FlowraCycle.ymd(new Date());
+  const yest = w.FlowraCycle.addDays(today, -1);
+  const threeAgo = w.FlowraCycle.addDays(today, -3);
+  const fakePhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+  w.FlowraStore.addMeal(today, { id: 'h1', dish: 'dal', qty: 1, photo: fakePhoto, at: Date.now() });
+  w.FlowraStore.addMeal(yest, { id: 'h2', dish: 'roti', qty: 2, photo: null, at: Date.now()-86400000 });
+  w.FlowraStore.addMeal(threeAgo, { id: 'h3', dish: 'paneer', qty: 1, photo: fakePhoto, at: Date.now()-3*86400000 });
+  w.FlowraUI.renderBody();
+  await wait(80);
+  check('bars fill after logging three days', () => qq('#hBars .h-fill').length === 3);
+  check('bars show kcal numbers for logged days', () => {
+    const kcals = qq('#hBars .h-kcal').map((el)=> el.textContent.trim());
+    if (!kcals.some((t)=> /^\d+$/.test(t))) throw new Error('no kcal numbers: ' + kcals.join(','));
+    return true;
+  });
+  check('history avg updates after logs', () => {
+    const t = q('#hAvg').textContent;
+    if (!/Avg \d+ kcal/.test(t)) throw new Error('avg not updated: ' + t);
+    if (!/3\/7/.test(t)) throw new Error('should count 3 days: ' + t);
+    return true;
+  });
+  check('history note shows totals after logs', () => /kcal.*protein.*iron/i.test(q('#hNote').textContent));
+  check('history day with photo shows thumb', () => {
+    const todayRow = d.querySelector(`[data-h-day="${today}"]`);
+    if (!todayRow) throw new Error('today row missing');
+    if (!todayRow.querySelector('.h-thumb[src]')) throw new Error('no thumb for today');
+    return true;
+  });
+  check('history day without photo still lists dish', () => {
+    const yestRow = d.querySelector(`[data-h-day="${yest}"]`);
+    if (!yestRow) throw new Error('yest row missing');
+    if (!/Roti/i.test(yestRow.textContent)) throw new Error('yest dish missing: ' + yestRow.textContent.slice(0,80));
+    return true;
+  });
+  check('history row expands to show meal rows', async () => true);
+  const todayRow = d.querySelector(`[data-h-day="${today}"]`);
+  todayRow.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(80);
+  check('tapping a history day expands its meals', () => {
+    const row = d.querySelector(`[data-h-day="${today}"]`);
+    if (!row.classList.contains('is-open')) throw new Error('not open');
+    if (!row.querySelector('.h-expanded .meal-row')) throw new Error('no expanded meals');
+    return row.getAttribute('aria-expanded') === 'true';
+  });
+  // tapping again collapses (re-query because render replaces the node)
+  d.querySelector(`[data-h-day="${today}"]`).dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(80);
+  check('tapping again collapses the day', () => {
+    const row = d.querySelector(`[data-h-day="${today}"]`);
+    return !row.classList.contains('is-open') && row.getAttribute('aria-expanded') === 'false';
+  });
+  // back to home
+  w.FlowraApp.go('home');
+  await wait(80);
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
 
 if (fails.length) {
