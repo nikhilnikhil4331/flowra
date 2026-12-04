@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.11.2] — 2026-12-04
+
+Body only in Body — not everywhere (user: body wala part har jagah aa raha hai, neeche sabke).
+
+### Fixed
+- **Body placement:** `page-body` was after `<nav>` and after Settings (outside flow) → moved to correct order `home → calendar → body → insights → settings → nav` inside `<main>`. Now `Body` shows only when Body tab `is-active`, not below all pages. Verified `css/page` hide (`display:none` unless `is-active`) and tabbar `data-nav="body"`.
+- Keeps figure real A/B mix + premium graph + eye-pleasing 1.6M `www` (2.11.1 clean).
+
 ## [2.11.1] — 2026-12-04
 
 Clean small — revert 20-30 MB bloat, keep figure real + graph.
