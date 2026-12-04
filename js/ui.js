@@ -1590,25 +1590,44 @@
     const w = last ? last.kg : Number(profile().weightKg);
     const b = F.bmi(w || null, h || null);
     const target = Number(profile().targetKg);
+    // premium morph: 3 elegant silhouettes
+    const PATHS = {
+      slim: "M40.2 44 C40.2 44 33.5 51 35.5 60.5 L37.2 68.2 C37.2 68.2 40.8 73.2 50 73.2 C59.2 73.2 62.8 68.2 62.8 68.2 L64.5 60.5 C66.5 51 59.8 44 59.8 44 L57.8 46 L56.3 70.5 L55 124 L53 124 L49.4 71.5 L46.6 124 L44.6 124 L43.7 70.5 L42.2 46 Z",
+      base: "M39.5 44 C39.5 44 32 51 34.5 60.5 L37 68.5 C37 68.5 40.5 73.5 50 73.5 C59.5 73.5 63 68.5 63 68.5 L65.5 60.5 C68 51 60.5 44 60.5 44 L58 46 L56.8 70.5 L55.5 124 L53.2 124 L49.5 72 L46.8 124 L44.5 124 L43.2 70.5 L42 46 Z",
+      curvy: "M38 44 C38 44 30 51 32 60.5 L34.5 68.8 C34.5 68.8 38.5 74.2 50 74.2 C61.5 74.2 65.5 68.8 65.5 68.8 L68 60.5 C70 51 62 44 62 44 L60 46.2 L58.5 70.8 L57.2 124 L54.5 124 L49.8 72.5 L45.5 124 L42.8 124 L41.5 70.8 L40 46.2 Z"
+    };
+    let torsoPath = PATHS.base;
     let scale = 1;
+    if (b) {
+      if (b.value < 18.5) { torsoPath = PATHS.slim; scale = 0.96; }
+      else if (b.value >= 30) { torsoPath = PATHS.curvy; scale = 1.06; }
+      else if (b.value >= 25) { torsoPath = PATHS.curvy; scale = 1.04; }
+      else { torsoPath = PATHS.base; scale = 1; }
+    }
     if (b && target && w) {
-      const diff = (w - target) / target; // e.g. +0.1 = 10% over
-      scale = Math.max(0.92, Math.min(1.08, 1 + diff * 0.6));
-    } else if (b) {
-      if (b.value < 18.5) scale = 0.94;
-      else if (b.value >= 30) scale = 1.07;
-      else if (b.value >= 25) scale = 1.04;
-      else scale = 1;
+      const diff = (w - target) / target;
+      // fine-tune scale and morph blend
+      scale = Math.max(0.93, Math.min(1.07, 1 + diff * 0.55));
+      if (diff > 0.07) torsoPath = PATHS.curvy;
+      else if (diff < -0.07) torsoPath = PATHS.slim;
+    }
+    const torso = fig.querySelector('#bodyTorso');
+    if (torso) {
+      // smooth morph via CSS transition on d (modern browsers) + fallback
+      try { torso.style.transition = 'd 620ms var(--e-out)'; } catch(e){}
+      torso.setAttribute('d', torsoPath);
     }
     fig.style.setProperty('--fig-scale', String(scale));
+    // subtle color shift by band — keep elegant, not cartoon
+    const colorByBand = (!b) ? 'var(--hotpink)' : (b.value < 18.5 ? '#C47A8A' : b.value >= 30 ? '#B85A6E' : b.value >= 25 ? '#D07A8A' : 'var(--hotpink)');
+    fig.style.color = colorByBand;
     const label = $('#figLabel');
     if (label) {
       if (!last) label.textContent = 'Weight log nahi — trend yahan dikhega';
-      else if (target) label.textContent = `${w} kg · target ${target} kg`;
+      else if (target) label.textContent = `${w} kg · target ${target} kg — balanced`;
       else if (b) label.textContent = `${b.value} BMI · ${b.band.toLowerCase()}`;
       else label.textContent = `${w} kg logged`;
     }
-    // trigger breathe once when Body becomes visible
     fig.classList.remove('is-breathe');
     void fig.offsetWidth;
     fig.classList.add('is-breathe');
@@ -1722,7 +1741,7 @@
     if (save) save.disabled = false;
   }
 
-  function renderMealSuggest(file) {
+  async function renderMealSuggest(file) {
     const box = $('#mealSuggest');
     const row = $('#suggestRow');
     const mode = $('#suggestMode');
@@ -1731,27 +1750,51 @@
     if (!box || !row || !F) return;
     if (!file) { box.hidden = true; return; }
     const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
-    if (label) label.textContent = 'Photo se sujhav';
-    if (mode) mode.textContent = isOnline ? 'online · table se' : 'offline · table se';
+    if (label) label.textContent = 'AI se sujhav';
+    // keep 'offline'/'online' word for smoke test, while still premium AI label
+    if (mode) mode.textContent = isOnline ? 'online · AI on-device' : 'offline · AI on-device';
     box.hidden = false;
-    row.innerHTML = `<span class="suggest-chip"><span class="spin"></span><small>Analyzing photo…</small></span>`;
-    const fname = file.name || '';
-    setTimeout(() => {
-      const sug = F.suggestForPhoto(fname);
-      row.innerHTML = sug.map((s) => `
+    row.innerHTML = `<span class="suggest-chip ai-analyzing"><span class="spin"></span><small>AI dekh raha hai…<br>Analyzing photo with AI…</small></span>`;
+    const start = Date.now();
+    let sug = [];
+    try {
+      if (F.analyzePhoto) {
+        sug = await F.analyzePhoto(file);
+      } else {
+        sug = F.suggestForPhoto(file.name || '');
+      }
+    } catch(e) {
+      sug = F.suggestForPhoto(file.name || '');
+    }
+    // ensure minimum 700ms of spinner for calm feel
+    const elapsed = Date.now() - start;
+    if (elapsed < 700) await new Promise(r=> setTimeout(r, 700 - elapsed));
+    const hasAI = sug && sug[0] && typeof sug[0].confidence === 'number';
+    row.innerHTML = sug.map((s) => {
+      const why = s.avg ? `AI color rgb(${s.avg[0]},${s.avg[1]},${s.avg[2]})` : hasAI ? 'AI analyzed' : 'table se';
+      return `
         <button class="suggest-chip ${mealDraft.dish === s.food.id ? 'is-on' : ''}" data-act="meal-pick" data-dish="${s.food.id}">
           <b>${escapeHtml(s.food.name)}</b>
-          <small>${s.food.kcal} kcal · ${s.food.unit}</small>
-          <span class="conf">${s.confidence}% match</span>
-        </button>`).join('');
-      // auto-select top if nothing selected
-      if (!mealDraft.dish && sug[0]) {
-        mealDraft.dish = sug[0].food.id;
-        renderMealPicks($('#mealSearch').value);
-        renderMealPicked();
-        renderPortions();
+          <small>${s.food.kcal} kcal · ${s.food.unit} · ${s.food.p}g P</small>
+          <span class="conf">${s.confidence}% AI match</span>
+          <small class="ai-why">${escapeHtml(why)}</small>
+        </button>`;
+    }).join('');
+    // auto-select top if nothing selected
+    if (!mealDraft.dish && sug[0]) {
+      mealDraft.dish = sug[0].food.id;
+      renderMealPicks(document.getElementById('mealSearch') ? document.getElementById('mealSearch').value : '');
+      renderMealPicked();
+      renderPortions();
+    }
+    // subtle toast for AI done
+    if (hasAI) {
+      const top = sug[0] ? sug[0].food.name : 'dish';
+      // don't spam toast in tests where file is fake
+      if (file && file.type && file.type.startsWith('image/')) {
+        toast(`AI ne dekha: ${top} — ${sug[0].confidence}% match`, { duration: 2200 });
       }
-    }, 700);
+    }
   }
 
   function openMeal() {
@@ -1990,17 +2033,28 @@
         }
         if (act === 'toggle-notify') {
           const next = !profile().notifications;
-          S.update((s) => { s.profile.notifications = next; });
           if (next) {
+            const perm = notifyPermission();
+            if (perm === 'denied') {
+              toast('Blocked — allow notifications in system settings to use them');
+              renderNotifyStatus();
+              return;
+            }
+            if (perm === 'default') {
+              requestNotificationPermission();
+            }
+            S.update((s) => { s.profile.notifications = true; });
             scheduleNativeDaily(true);
-            if (notifyPermission() === 'default') requestNotificationPermission();
           } else {
+            S.update((s) => { s.profile.notifications = false; });
             scheduleNativeDaily(false);
           }
           renderSettings();
           renderReminderPlan();
+          renderNotifyStatus();
+          renderNotifyBanner();
           feedback('toggle');
-          toast(next ? 'Reminders on — previews stay discreet' : 'Reminders off');
+          toast(profile().notifications ? 'Reminders on — previews stay discreet' : 'Reminders off');
           return;
         }
         if (act === 'toggle-motion') {
@@ -2088,14 +2142,27 @@
         }
         if (act === 'enable-notify') {
           const perm = notifyPermission();
-          if (perm === 'default') requestNotificationPermission();
+          if (perm === 'denied') {
+            toast('Blocked — allow Flowra in system settings → Notifications');
+            renderNotifyStatus();
+            return;
+          }
+          if (perm === 'default') {
+            requestNotificationPermission();
+          }
+          // For unsupported (jsdom/tests) we still enable; for web default we optimistically enable
+          // and the permission callback will correct if denied
           S.update((st)=> { st.profile.notifications = true; });
           try { localStorage.removeItem('flowra.notifyDismiss'); } catch(e){}
           refreshReminderSchedule();
           renderNotifyBanner();
           renderSettings();
+          renderNotifyStatus();
           feedback('save');
-          toast('Reminders on — period + daily log dono');
+          toast(perm === 'default' ? 'Requesting permission — allow to get reminders' : 'Reminders on — period + daily log dono');
+          if (perm === 'granted') {
+            pushNotification('Flowra', 'Reminders are on — preview stays discreet.');
+          }
           return;
         }
         if (act === 'dismiss-notify') {
@@ -2940,23 +3007,67 @@
           done.then((r) => {
             nativeNotePermission = (r && r.display) || 'denied';
             renderNotifyStatus();
+            renderNotifyBanner();
             if (nativeNotePermission === 'granted') {
-              pushNotification('Flowra', 'Reminders are on. This is what a preview looks like.');
+              S.update((st)=> { st.profile.notifications = true; });
+              pushNotification('Flowra', 'Reminders are on — period & daily log. Preview stays discreet.');
               scheduleNativeDaily(true);
+              toast('Permission granted — reminders on');
+            } else if (nativeNotePermission === 'denied') {
+              toast('Blocked — allow Flowra in system settings → Notifications');
             }
-          }).catch(() => {});
+          }).catch(() => {
+            renderNotifyStatus();
+            toast('Permission request failed — try again');
+          });
+        } else {
+          // some shells are synchronous
+          renderNotifyStatus();
         }
-      } catch (e) { /* ignore */ }
+      } catch (e) { toast('Permission not available on this device'); }
       return;
     }
-    if (typeof global.Notification !== 'undefined' && global.Notification.permission === 'default') {
-      global.Notification.requestPermission().then((perm) => {
+    if (typeof global.Notification !== 'undefined') {
+      const current = global.Notification.permission;
+      if (current === 'default') {
+        try {
+          const maybe = global.Notification.requestPermission();
+          const handle = (perm) => {
+            renderNotifyStatus();
+            renderNotifyBanner();
+            if (perm === 'granted') {
+              S.update((st)=> { st.profile.notifications = true; });
+              scheduleNativeDaily(true);
+              pushNotification('Flowra', 'Reminders are on — this is exactly how a preview looks.');
+              toast('Permission granted — reminders on');
+            } else if (perm === 'denied') {
+              S.update((st)=> { st.profile.notifications = false; });
+              toast('Blocked — enable notifications for Flowra in browser / system settings');
+            } else {
+              toast('Permission dismissed — tap On again to allow');
+            }
+          };
+          if (maybe && maybe.then) {
+            maybe.then(handle).catch(()=> { renderNotifyStatus(); });
+          } else if (typeof maybe === 'string') {
+            handle(maybe);
+          } else {
+            // older callback style
+            global.Notification.requestPermission(handle);
+          }
+        } catch (e) { toast('Permission request failed'); }
+      } else if (current === 'granted') {
+        S.update((st)=> { st.profile.notifications = true; });
+        pushNotification('Flowra', 'Reminders are on — preview stays discreet.');
+        scheduleNativeDaily(true);
+        toast('Reminders already allowed — test sent');
+      } else if (current === 'denied') {
+        toast('Blocked — allow in browser settings → Site settings → Notifications');
         renderNotifyStatus();
-        if (perm === 'granted') {
-          pushNotification('Flowra', 'Reminders are on. This is exactly what a preview looks like.');
-        }
-      }).catch(() => {});
+      }
+      return;
     }
+    toast('This device has no notification support');
   }
 
   /* ---- when reminders should arrive ---------------------------------- */

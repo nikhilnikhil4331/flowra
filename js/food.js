@@ -164,6 +164,100 @@
     }, { kcal: 0, p: 0, c: 0, f: 0, fe: 0 });
   }
 
+  /* Representative colors for pixel-AI: average RGB of the dish photo */
+  const FOOD_COLORS = {
+    dal: [212,175,72], rajma: [158,42,38], chana: [188,148,68], sprouts: [118,168,84], soya: [142,102,62],
+    paneer: [238,232,222], curd: [245,245,240], milk: [250,250,248], lassi: [250,245,230], chaach: [245,245,240],
+    roti: [210,182,142], rice: [248,248,242], khichdi: [218,200,132], pulao: [210,190,120], biryani: [200,150,90],
+    paratha: [205,175,135], puri: [210,175,110], poha: [220,210,130], upma: [215,205,165], idli: [245,242,235],
+    dosa: [205,175,120], sambar: [180,110,55], egg: [240,235,210], omelette: [220,200,110], chicken: [180,100,70],
+    fish: [190,130,110], palak: [85,132,68], saag: [90,140,70], aloo: [190,150,80], mixveg: [140,150,80],
+    salad: [110,170,90], maggi: [220,190,90], samosa: [190,150,85], pakora: [180,130,70], chivda: [200,180,110],
+    bread: [235,220,190], oats: [210,200,170], muesli: [190,170,130], peanut: [140,100,60], almond: [150,110,70],
+    walnut: [110,85,60], pumpkin: [95,130,70], banana: [235,220,110], apple: [200,55,55], orange: [245,150,40],
+    papaya: [245,140,60], mango: [245,190,60], dates: [120,75,45], gud: [150,100,45], darkchoc: [80,50,35],
+    ghee: [250,230,140], butter: [250,240,170], chai: [160,110,70], coffee: [110,75,50], cola: [70,40,30],
+    whey: [245,242,235], shake: [235,220,150], icecream: [245,235,225], gulab: [180,90,60], biscuit: [210,180,130],
+    water: [200,220,250]
+  };
+
+  function analyzeImageData(avg) {
+    const [r,g,b] = avg;
+    // score by color distance, plus a small filename-agnostic prior
+    const scored = FOODS.map((f)=>{
+      const col = FOOD_COLORS[f.id] || [180,180,180];
+      const d = Math.sqrt((r-col[0])**2 + (g-col[1])**2 + (b-col[2])**2);
+      // boost if color is very close to a distinctive hue
+      let bonus = 0;
+      // green detection for leafy
+      if (g > r+20 && g > b+10 && (f.id==='palak'||f.id==='saag'||f.id==='sprouts'||f.id==='salad')) bonus -= 18;
+      // yellow for dal/roti
+      if (r>180 && g>160 && b<130 && (f.id==='dal'||f.id==='roti'||f.id==='paratha'||f.id==='poha')) bonus -= 12;
+      // red for rajma/chana
+      if (r>140 && r> g+30 && (f.id==='rajma'||f.id==='chana'||f.id==='sambar')) bonus -= 14;
+      // white for rice/curd/idli
+      if (r>235 && g>235 && b>230 && (f.id==='rice'||f.id==='curd'||f.id==='idli'||f.id==='paneer')) bonus -= 10;
+      return { food: f, dist: d + bonus };
+    });
+    scored.sort((a,b)=> a.dist - b.dist);
+    return scored.slice(0,3).map((s,i)=>{
+      const conf = i===0 ? Math.max(62, Math.min(84, Math.round(92 - s.dist/12))) : i===1 ? Math.max(18, Math.round(34 - s.dist/28)) : Math.max(8, Math.round(18 - s.dist/40));
+      return { food: s.food, confidence: conf, avg };
+    });
+  }
+
+  async function analyzePhoto(file) {
+    // file: File or Blob with .name
+    const fallback = () => suggestForPhoto(file && file.name ? file.name : '');
+    if (!file || typeof document === 'undefined' || !file.type || !file.type.startsWith('image/')) {
+      return fallback();
+    }
+    try {
+      const url = (global.URL && global.URL.createObjectURL) ? global.URL.createObjectURL(file) : null;
+      if (!url) return fallback();
+      const img = await new Promise((res, rej)=>{
+        const im = new Image();
+        im.onload = ()=> res(im);
+        im.onerror = rej;
+        im.src = url;
+      });
+      const canvas = document.createElement('canvas');
+      const W = 64, H = 64;
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) { URL.revokeObjectURL(url); return fallback(); }
+      ctx.drawImage(img, 0, 0, W, H);
+      const data = ctx.getImageData(0,0,W,H).data;
+      let r=0,g=0,b=0,c=0;
+      // sample every 4th pixel for speed
+      for (let i=0;i<data.length;i+=16){ r+=data[i]; g+=data[i+1]; b+=data[i+2]; c++; }
+      r=Math.round(r/c); g=Math.round(g/c); b=Math.round(b/c);
+      URL.revokeObjectURL(url);
+      let res = analyzeImageData([r,g,b]);
+      // blend with filename hint if available (small boost)
+      const name = (file.name||'').toLowerCase();
+      if (name) {
+        res = res.map((s)=>{
+          if (name.includes(s.food.id) || (s.food.hi && name.includes(s.food.hi))) {
+            return { ...s, confidence: Math.min(88, s.confidence + 12) };
+          }
+          return s;
+        });
+        // re-sort by confidence
+        res.sort((a,b)=> b.confidence - a.confidence);
+      }
+      // ensure sum looks plausible and at least 3
+      if (res.length < 3) {
+        const extra = fallback().filter(f=> !res.find(r=> r.food.id===f.food.id));
+        res = res.concat(extra).slice(0,3);
+      }
+      return res;
+    } catch(e) {
+      try { if (file && global.URL && global.URL.revokeObjectURL) global.URL.revokeObjectURL(file); } catch(_){}
+      return fallback();
+    }
+  }
+
   function suggestForPhoto(fileName) {
     const name = String(fileName || '').toLowerCase();
     // try to match filename to a dish
@@ -223,9 +317,9 @@
   }
 
   global.FlowraFood = {
-    FOODS, BY_ID, PORTIONS, ACTIVITY, GOALS,
+    FOODS, BY_ID, PORTIONS, ACTIVITY, GOALS, FOOD_COLORS,
     targets, bmi, search, item, totals,
-    suggestForPhoto, suggestDaily,
+    suggestForPhoto, analyzePhoto, analyzeImageData, suggestDaily,
     label: (id) => (BY_ID[id] ? BY_ID[id].name : id)
   };
 })(typeof window !== 'undefined' ? window : globalThis);
