@@ -4,6 +4,21 @@ All notable changes to Flowra are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.0] — 2026-12-04
+
+Past 7 din ka hisaab.
+
+### Added
+- **Body — Pichle 7 din.** Body tab pe ab aaj ka khana ke neeche ek **history card** hai:
+  - *7 din ke bars.* Har din ka kcal ek vertical bar, target se compare hota hai (dashed target line). Aaj aur Kal Hindi me labelled, baaki din “5 Dec” jaise. Empty din me bar khali.
+  - *Avg + totals.* Top pill me `Avg 1420 kcal · 3/7 din`, neeche note me 7 din ka total kcal / protein / iron. Koi entry nahi to “Abhi koi khana logged nahi — aaj se add karo” dikhta hai.
+  - *7 din ki list, photo ke saath.* Har din ek row: `Aaj · 5 Dec · 360 kcal · 15 g protein`, kitne dishes, kaunse dishes (Dal, Roti ×2 …), aur agar photo li thi to 32 px thumbs — seedhe meal ke photo se. Photo wala din thumb dikhata hai, bina photo wala leaf icon.
+  - *Tap to expand.* Kisi din ko tap karo to us din ke saare meals wahi expand hote hain (kcal, protein, iron per meal, photo bhi). Dobara tap se collapse, keyboard se Enter/Space bhi chalta hai. Sab local, koi network nahi.
+
+### Notes
+- 391 DOM checks (373 → 391): history ke bars, avg, photo thumbs, expand/collapse ke naye assertions.
+- `sw.js` bump `flowra-2026-12-01.13`, `www/` me history shamil.
+
 ## [2.5.0] — 2026-12-01
 
 Your buddy, your body.
