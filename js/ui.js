@@ -1367,32 +1367,59 @@
     const pts = list.map((p, i) => `${x(i).toFixed(1)},${y(p.kg).toFixed(1)}`);
     const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
     defs.innerHTML = `<linearGradient id="wSparkFill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#EA0A6D" stop-opacity=".18"/>
-      <stop offset="100%" stop-color="#EA0A6D" stop-opacity="0"/></linearGradient>`;
+      <stop offset="0%" stop-color="#EA0A6D" stop-opacity=".22"/>
+      <stop offset="100%" stop-color="#EA0A6D" stop-opacity="0"/></linearGradient>
+      <linearGradient id="wSparkLine" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#EA0A6D" stop-opacity=".9"/>
+        <stop offset="100%" stop-color="#FF6B9A" stop-opacity=".95"/>
+      </linearGradient>`;
     svg.appendChild(defs);
+    // subtle grid lines (premium)
+    for(let g=0; g<2; g++){
+      const gy = pad + (g+1)*(H-pad*2)/3;
+      const gl = document.createElementNS('http://www.w3.org/2000/svg','line');
+      gl.setAttribute('x1', pad); gl.setAttribute('x2', W-pad);
+      gl.setAttribute('y1', gy.toFixed(1)); gl.setAttribute('y2', gy.toFixed(1));
+      gl.setAttribute('stroke', 'rgba(52,54,56,.06)'); gl.setAttribute('stroke-width','0.7'); gl.setAttribute('stroke-dasharray','2 4');
+      svg.appendChild(gl);
+    }
     if (list.length > 1) {
       const area = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
       area.setAttribute('class', 's-area');
+      area.setAttribute('fill', 'url(#wSparkFill)');
       area.setAttribute('points', `${x(0)},${H} ${pts.join(' ')} ${x(list.length - 1)},${H}`);
+      area.setAttribute('opacity','1');
       svg.appendChild(area);
     }
     const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
     line.setAttribute('class', 's-line');
+    line.setAttribute('fill','none');
+    line.setAttribute('stroke','url(#wSparkLine)');
+    line.setAttribute('stroke-width','2.2');
+    line.setAttribute('stroke-linecap','round');
+    line.setAttribute('stroke-linejoin','round');
     line.setAttribute('points', pts.join(' '));
+    line.style.filter = 'drop-shadow(0 2px 6px rgba(245,44,135,.18))';
     svg.appendChild(line);
+    // dots for each point (eye pleasing)
+    list.forEach((p,i)=>{
+      const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      c.setAttribute('class', i===list.length-1 ? 's-dot' : 's-dot s-dot--small');
+      c.setAttribute('cx', x(i).toFixed(1)); c.setAttribute('cy', y(p.kg).toFixed(1));
+      c.setAttribute('r', i===list.length-1 ? '3.6' : '2.2');
+      c.setAttribute('fill', i===list.length-1 ? '#EA0A6D' : 'rgba(245,44,135,.72)');
+      c.setAttribute('stroke','rgba(255,255,255,.9)'); c.setAttribute('stroke-width', i===list.length-1 ? '1.4' : '1');
+      svg.appendChild(c);
+    });
     if (targetKg) {
       const goal = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      goal.setAttribute('class', 's-goal');
+      goal.setAttribute('stroke','rgba(52,54,56,.14)');
+      goal.setAttribute('stroke-width','1.2');
+      goal.setAttribute('stroke-dasharray','4 4');
       goal.setAttribute('x1', 0); goal.setAttribute('x2', W);
       goal.setAttribute('y1', y(targetKg).toFixed(1)); goal.setAttribute('y2', y(targetKg).toFixed(1));
       svg.appendChild(goal);
     }
-    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    dot.setAttribute('class', 's-dot');
-    dot.setAttribute('cx', x(list.length - 1).toFixed(1));
-    dot.setAttribute('cy', y(list[list.length - 1].kg).toFixed(1));
-    dot.setAttribute('r', '3.4');
-    svg.appendChild(dot);
   }
 
   function bar(label, value, target, unit, cls) {
@@ -1590,35 +1617,34 @@
     const w = last ? last.kg : Number(profile().weightKg);
     const b = F.bmi(w || null, h || null);
     const target = Number(profile().targetKg);
-    // premium morph: 3 elegant silhouettes
-    const PATHS = {
-      slim: "M40.2 44 C40.2 44 33.5 51 35.5 60.5 L37.2 68.2 C37.2 68.2 40.8 73.2 50 73.2 C59.2 73.2 62.8 68.2 62.8 68.2 L64.5 60.5 C66.5 51 59.8 44 59.8 44 L57.8 46 L56.3 70.5 L55 124 L53 124 L49.4 71.5 L46.6 124 L44.6 124 L43.7 70.5 L42.2 46 Z",
-      base: "M39.5 44 C39.5 44 32 51 34.5 60.5 L37 68.5 C37 68.5 40.5 73.5 50 73.5 C59.5 73.5 63 68.5 63 68.5 L65.5 60.5 C68 51 60.5 44 60.5 44 L58 46 L56.8 70.5 L55.5 124 L53.2 124 L49.5 72 L46.8 124 L44.5 124 L43.2 70.5 L42 46 Z",
-      curvy: "M38 44 C38 44 30 51 32 60.5 L34.5 68.8 C34.5 68.8 38.5 74.2 50 74.2 C61.5 74.2 65.5 68.8 65.5 68.8 L68 60.5 C70 51 62 44 62 44 L60 46.2 L58.5 70.8 L57.2 124 L54.5 124 L49.8 72.5 L45.5 124 L42.8 124 L41.5 70.8 L40 46.2 Z"
-    };
-    let torsoPath = PATHS.base;
+    // real images A/B mix — user selected mix: A for slim/base, B for curvy
+    let mode = 'base';
     let scale = 1;
     if (b) {
-      if (b.value < 18.5) { torsoPath = PATHS.slim; scale = 0.96; }
-      else if (b.value >= 30) { torsoPath = PATHS.curvy; scale = 1.06; }
-      else if (b.value >= 25) { torsoPath = PATHS.curvy; scale = 1.04; }
-      else { torsoPath = PATHS.base; scale = 1; }
+      if (b.value < 18.5) { mode = 'slim'; scale = 0.96; }
+      else if (b.value >= 30) { mode = 'curvy'; scale = 1.05; }
+      else if (b.value >= 25) { mode = 'curvy'; scale = 1.03; }
+      else { mode = 'base'; scale = 1; }
     }
     if (b && target && w) {
       const diff = (w - target) / target;
-      // fine-tune scale and morph blend
       scale = Math.max(0.93, Math.min(1.07, 1 + diff * 0.55));
-      if (diff > 0.07) torsoPath = PATHS.curvy;
-      else if (diff < -0.07) torsoPath = PATHS.slim;
+      if (diff > 0.07) mode = 'curvy';
+      else if (diff < -0.07) mode = 'slim';
     }
-    const torso = fig.querySelector('#bodyTorso');
-    if (torso) {
-      // smooth morph via CSS transition on d (modern browsers) + fallback
-      try { torso.style.transition = 'd 620ms var(--e-out)'; } catch(e){}
-      torso.setAttribute('d', torsoPath);
+    const imgA = fig.querySelector('#figImgA');
+    const imgB = fig.querySelector('#figImgB');
+    const useB = (mode === 'curvy');
+    if (imgA && imgB) {
+      imgA.classList.toggle('is-active', !useB);
+      imgB.classList.toggle('is-active', useB);
+      // premium scale + subtle filter
+      [imgA, imgB].forEach(im=>{
+        im.style.setProperty('--fig-scale', String(scale));
+        im.style.transform = `scale(${scale})`;
+      });
     }
     fig.style.setProperty('--fig-scale', String(scale));
-    // subtle color shift by band — keep elegant, not cartoon
     const colorByBand = (!b) ? 'var(--hotpink)' : (b.value < 18.5 ? '#C47A8A' : b.value >= 30 ? '#B85A6E' : b.value >= 25 ? '#D07A8A' : 'var(--hotpink)');
     fig.style.color = colorByBand;
     const label = $('#figLabel');

@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.10.1] — 2026-12-04
+
+Body figure real + eye-pleasing rearrange + graph (user: body har jagah mat dalo, size wapas, figure real generate karke select, content rearrange eye pleasing, graph add).
+
+### Added
+- **Body figure real premium (user selected mix).** Generated 2 options (A soft watercolor blush peach 600×600 15KB, B athletic sage 500×769 19KB) — `img/body-figure-a.jpg` + `b.jpg`. `index.html` figure now `<div class=fig-stage><img id=figImgA/B>` mix: `mix` = A for slim/base, B for curvy (BMI <18.5 slim/BMI≥25 curvy, target diff ±7%). `css/ui.css` `.fig-stage` 96×148 radial bg + `.fig-img` absolute + `figBreatheReal` 3.6s, `renderBodyFigure` now toggles `is-active` + scale 0.93–1.07 + color bands.
+- **Graph premium.** `drawSpark` upgraded: `wSparkFill` 22% + `wSparkLine` gradient #EA0A6D→#FF6B9A, 2 grid dashed, area polygon, polyline 2.2px cap/round + shadow, dots per point (last 3.6px pink, others 2.2px), target dashed.
+
+### Changed
+- **Body eye-pleasing, not clutter.** Keeps v2.10 hero `w-card` 24px + divider + BMI pill + `w-visual` 112px+1fr, section cards 22px + header divider + dashed notes — no extra bloat, `www` 32 files 1526KB (was 28MB before revert, now 1.6M).
+- Size kept small as requested: removed 12 large heroes + audio + vendor-gsap, kept only 2 small figures (15K+19K), `www` 1.6M (was 24M).
+
+### Notes
+- 426 DOM checks pass; `css-check` clean.
+
 ## [2.10.0] — 2026-12-04
 
 Starting page + Body — premium clean (user asked: starting page not updated, Body not rearranged).

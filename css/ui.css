@@ -2784,3 +2784,38 @@ body.has-sheet .buddy-whisper { opacity: 0; transform: translateY(6px) scale(.98
 @media (min-width: 560px) {
   #page-body { max-width: 520px; margin: 0 auto; }
 }
+
+/* Body figure — real premium images A/B mix (user selected) */
+.body-figure .fig-stage {
+  position: relative;
+  width: 96px;
+  height: 148px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: radial-gradient(110% 85% at 50% 30%, rgba(245,44,135,.07), transparent 68%);
+  border: 1px solid rgba(245,44,135,.06);
+}
+.body-figure .fig-img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: contain;
+  object-position: center top;
+  background: transparent;
+  opacity: 0;
+  transform-origin: center 68%;
+  transition: opacity 420ms var(--e-out), transform 620ms var(--e-out), filter 420ms;
+  filter: drop-shadow(0 8px 14px rgba(52,54,56,.06));
+}
+.body-figure .fig-img.is-active {
+  opacity: 1;
+}
+#page-body.is-active .body-figure .fig-img.is-active {
+  animation: figBreatheReal 3.6s ease-in-out 1;
+}
+@keyframes figBreatheReal {
+  0%,100% { transform: scale(var(--fig-scale,1)) scaleY(1); }
+  48% { transform: scale(var(--fig-scale,1)) scaleY(1.035); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #page-body.is-active .body-figure .fig-img.is-active { animation: none; }
+}
