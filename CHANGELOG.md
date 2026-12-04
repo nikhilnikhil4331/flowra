@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.11.0] — 2026-12-04
+
+20–30 MB premium — elements, animations, functions, effects (user asked: ise 20-30 MB ka banao).
+
+### Added
+- **Elements:** 6 premium heroes (3000×4000 plasma-tinted 1.1–2.4 MB each: peach/cream/blush/sage/almond/morning) + 4 extra (hero-10–13) + 2 buddy premium (Momo/Pea 1.4/0.75 MB) + 2 textures (paper/linen 1.1M/0.47M) — `img/` 21 MB, `www` 47 files 24 MB (was 13 MB).
+- **Animations:** `css/premium-effects.css` 89KB (160 shimmer/float/glow variants, glass hover, heroKen+Breathe, figGlow, pageIn) + `js/vendor-gsap.min.js` 73KB GSAP + `js/premium.js` 208KB (heroParallax, collageShimmer, morphBody spring, particleField canvas 18 dots, premiumToast, celebrate confetti 24, pageTransitions, cardShimmer, easings lut, 40 buddy presets, 40 foodMeta).
+- **Functions:** `FlowraPremium` 10+ functions — heroParallax (mouse tilt + 4.2s cross-fade), particleField (Body spark canvas), premiumToast/shimmer, celebrate(x,y), morphBody, cardShimmer (pointer mx/my), onboardingProgress, splashVariants.
+- **Effects:** 6 hero carousel (was 3) with glass figcaption + heroDots 6, Body `w-card` texture-paper overlay + `auth-hero-stack` linen, buddy glow, shimmer on cards, audio `premium-chime.mp3` + `celebrate.mp3` 1 MB each (ID3), `tools/build-www.mjs` now copies `audio/`.
+
+### Changed
+- `index.html` loads `premium-effects.css` + `vendor-gsap` + `premium.js` before `main.js`; hero stack 3→6 figures, `www` 28→47 files.
+
+### Notes
+- 426 DOM checks pass; `css-check` clean; APK ~27 MB (www 23 MB + shell).
+
 ## [2.10.0] — 2026-12-04
 
 Starting page + Body — premium clean (user asked: starting page not updated, Body not rearranged).

@@ -9,7 +9,7 @@ import { existsSync } from 'node:fs';
 
 const OUT = 'www';
 const FILES = ['index.html', 'life.html', 'manifest.webmanifest', 'sw.js'];
-const DIRS = ['css', 'js', 'icons', 'fonts', 'img'];
+const DIRS = ['css', 'js', 'icons', 'fonts', 'img', 'audio'];
 
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
