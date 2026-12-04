@@ -2331,3 +2331,146 @@ body.has-sheet .buddy-whisper { opacity: 0; transform: translateY(6px) scale(.98
 .h-dishes { font-size: 11px; line-height: 1.4; color: var(--text-2); }
 .h-dishes small { color: var(--text-3); }
 .h-note { font-size: 10.5px; line-height: 1.45; color: var(--text-3); margin-top: 10px; }
+
+/* ============================================================
+   BODY — notify banner + figure + daily suggest + meal suggest + calendar note
+   ============================================================ */
+.notify-banner {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 12px;
+  padding: 10px 11px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #FFF1F6 0%, #FFF8E8 100%);
+  box-shadow: var(--el-raised-xs);
+  font-size: 11.5px; line-height: 1.35;
+  color: var(--text);
+  animation: fadeUp 220ms var(--e-out);
+}
+.notify-banner[hidden] { display: none; }
+.notify-banner .n-ico {
+  flex: none; width: 26px; height: 26px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: var(--hotpink);
+  color: #fff;
+}
+.notify-banner .n-txt { flex: 1; min-width: 0; }
+.notify-banner .n-close {
+  flex: none; width: 22px; height: 22px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  color: var(--text-3);
+}
+.notify-banner .n-close:hover { background: var(--sunken); }
+
+.body-figure {
+  display: grid; justify-items: center; gap: 4px;
+  padding: 6px 0 8px;
+  color: var(--hotpink);
+  --fig-scale: 1;
+}
+.body-figure svg {
+  display: block;
+  transform: scaleX(var(--fig-scale));
+  transform-origin: center 60%;
+  transition: transform 600ms var(--e-out);
+}
+#page-body.is-active .body-figure svg {
+  animation: figBreathe 3.2s ease-in-out 1;
+}
+@keyframes figBreathe {
+  0%,100% { transform: scaleX(var(--fig-scale)) scaleY(1); }
+  50% { transform: scaleX(var(--fig-scale)) scaleY(1.04); }
+}
+.body-figure .fig-label {
+  font-size: 10px; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--text-3);
+}
+@media (prefers-reduced-motion: reduce) {
+  #page-body.is-active .body-figure svg { animation: none; }
+}
+
+.suggest-card {
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--bg);
+  box-shadow: var(--el-raised-sm);
+}
+.s-head { display: flex; align-items: center; justify-content: space-between; }
+.s-head strong { font-size: 13px; }
+.s-list { display: grid; gap: 8px; margin-top: 12px; }
+.s-item {
+  display: grid; gap: 6px;
+  padding: 11px 12px;
+  border-radius: 16px;
+  background: var(--sunken);
+  box-shadow: var(--el-sunken-sm);
+}
+.s-item-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.s-item-head b { font-size: 12px; }
+.s-item-head small { font-size: 10.5px; color: var(--text-3); }
+.s-reason { font-size: 11px; line-height: 1.4; color: var(--text-2); }
+.s-picks { display: flex; gap: 6px; flex-wrap: wrap; }
+.s-pick {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 9px;
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: var(--el-raised-xs);
+  font-size: 11px; font-weight: 600;
+}
+.s-pick small { font-size: 9.5px; color: var(--text-3); font-weight: 400; }
+.s-add {
+  padding: 6px 10px; border-radius: 999px;
+  background: var(--hotpink); color: #fff;
+  font-size: 11px; font-weight: 600;
+}
+.s-note { font-size: 10.5px; line-height: 1.45; color: var(--text-3); margin-top: 10px; }
+
+/* meal sheet suggest */
+.meal-suggest { margin: 8px 0 10px; padding: 10px 11px; border-radius: 16px; background: var(--sunken); box-shadow: var(--el-sunken-sm); }
+.meal-suggest[hidden] { display: none; }
+.suggest-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 11px; }
+.suggest-head span { font-weight: 600; color: var(--text); }
+.suggest-head small { font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+.suggest-row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.suggest-chip {
+  flex: 1; min-width: 86px;
+  display: grid; gap: 2px;
+  padding: 8px 9px;
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: var(--el-raised-xs);
+  text-align: left;
+  transition: transform 140ms var(--e-out);
+}
+.suggest-chip b { font-size: 11px; }
+.suggest-chip small { font-size: 9px; color: var(--text-3); }
+.suggest-chip .conf { font-size: 10px; font-weight: 600; color: var(--hotpink); }
+.suggest-chip.is-on { box-shadow: inset 0 0 0 1.5px var(--hotpink); }
+.suggest-chip:active { transform: scale(.97); }
+.suggest-note { font-size: 10px; line-height: 1.4; color: var(--text-3); margin-top: 8px; }
+.suggest-chip .spin { width: 14px; height: 14px; border: 2px solid rgba(234,10,109,.2); border-top-color: var(--hotpink); border-radius: 50%; animation: spin 600ms linear infinite; display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* calendar note */
+.cal-note {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--sunken);
+  box-shadow: var(--el-sunken-sm);
+  font-size: 12px; line-height: 1.45; color: var(--text-2);
+}
+.cal-note[hidden] { display: none; }
+.cal-note b { color: var(--text); }
+.cal-note-form { margin-top: 10px; }
+.cal-note-form[hidden] { display: none; }
+.cal-note-form textarea {
+  width: 100%; min-height: 54px; padding: 9px 11px;
+  border: 0; border-radius: 12px;
+  background: var(--sunken); box-shadow: var(--el-sunken-sm);
+  font-size: 12px; line-height: 1.4; color: var(--text);
+  resize: vertical;
+}

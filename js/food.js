@@ -164,9 +164,68 @@
     }, { kcal: 0, p: 0, c: 0, f: 0, fe: 0 });
   }
 
+  function suggestForPhoto(fileName) {
+    const name = String(fileName || '').toLowerCase();
+    // try to match filename to a dish
+    let hits = [];
+    if (name) {
+      hits = FOODS.filter((f) => name.includes(f.id) || String(f.hi||'').toLowerCase().split(/\s+/).some((w)=> w && name.includes(w)) || f.name.toLowerCase().split(/\s+/).some((w)=> w.length>2 && name.includes(w.toLowerCase()))).slice(0,3);
+    }
+    if (hits.length < 3) {
+      // fill with balanced popular picks, shuffled a bit by name hash
+      const popular = ['dal','roti','paneer','rice','soya','rajma','egg','curd'];
+      for (const id of popular) {
+        if (hits.find((h)=>h.id===id)) continue;
+        const f = BY_ID[id];
+        if (f) hits.push(f);
+        if (hits.length>=3) break;
+      }
+    }
+    hits = hits.slice(0,3);
+    const confs = [68, 22, 10];
+    // if we matched filename, boost first
+    if (name && hits.length && name.includes(hits[0].id)) confs[0]=78;
+    return hits.map((f,i)=> ({ food: f, confidence: confs[i] || 10 }));
+  }
+
+  function suggestDaily(totals, profile, weightKg) {
+    const t = targets(profile, weightKg);
+    if (!t) {
+      // without targets, suggest a gentle balanced trio (mapped to food objects)
+      const raw = [
+        { title: 'Halka aur balanced', reason: 'Har din dal + roti + dahi — protein aur iron dono', picks: ['dal','roti','curd'] },
+        { title: 'Iron ke liye', reason: 'Palak paneer ya soya — period ke aas paas achha', picks: ['palak','soya'] },
+        { title: 'Protein badhane ko', reason: 'Soya, paneer, anda — 1 katori ya 1 piece', picks: ['soya','paneer','egg'] }
+      ];
+      return raw.map((s)=> ({ ...s, picks: s.picks.map((id)=> BY_ID[id]).filter(Boolean) }));
+    }
+    const remKcal = Math.max(0, t.kcal - (totals ? totals.kcal : 0));
+    const remP = Math.max(0, t.p - (totals ? totals.p : 0));
+    const remFe = Math.max(0, 15 - (totals ? totals.fe : 0));
+    const out = [];
+    if (remP > 12) {
+      out.push({ title: 'Protein pura karo', reason: `Abhi ~${Math.round(remP)} g baaki — soya ya paneer lo`, picks: ['soya','paneer','egg','chicken'] });
+    } else if (remFe > 4) {
+      out.push({ title: 'Iron ke liye', reason: `Aaj iron ~${remFe.toFixed(1)} mg kam — palak, rajma, dates`, picks: ['palak','rajma','soya','dates'] });
+    } else if (remKcal > 350) {
+      out.push({ title: 'Energy ke liye', reason: `~${remKcal} kcal baaki — khichdi, chawal ya poha`, picks: ['khichdi','rice','poha','upma'] });
+    } else {
+      out.push({ title: 'Balanced dinner', reason: 'Target ke kareeb ho — halka mix veg + roti', picks: ['mixveg','roti','curd'] });
+    }
+    if (out.length < 2) {
+      // second suggestion is always a light but protein-rich combo
+      out.push({ title: 'Aapke weight ke hisab se', reason: `${t.kcal} kcal target · ${t.p} g protein · ${profile.goal === 'lose' ? 'halka rakho' : profile.goal === 'gain' ? 'thoda extra' : 'maintain'}`, picks: t.p > 70 ? ['soya','dal','roti'] : ['dal','roti','curd'] });
+    }
+    if (out.length < 3) {
+      out.push({ title: 'Kal ke liye socho', reason: 'Ek fruit + nuts — aam, kela ya badam', picks: ['banana','apple','almond'] });
+    }
+    return out.slice(0,3).map((s)=> ({ ...s, picks: s.picks.map((id)=> BY_ID[id]).filter(Boolean).slice(0,3) }));
+  }
+
   global.FlowraFood = {
     FOODS, BY_ID, PORTIONS, ACTIVITY, GOALS,
     targets, bmi, search, item, totals,
+    suggestForPhoto, suggestDaily,
     label: (id) => (BY_ID[id] ? BY_ID[id].name : id)
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -720,6 +720,7 @@
 
     els.calGrid.innerHTML = html;
     renderDayDetail();
+    renderCalNote();
   }
 
   function renderDayDetail() {
@@ -1578,11 +1579,109 @@
     }).join('');
   }
 
+  function renderBodyFigure() {
+    const fig = $('#bodyFigure');
+    if (!fig) return;
+    const F = foodAPI();
+    if (!F) return;
+    const list = S.weightList ? S.weightList() : [];
+    const last = list.length ? list[list.length-1] : null;
+    const h = Number(profile().heightCm);
+    const w = last ? last.kg : Number(profile().weightKg);
+    const b = F.bmi(w || null, h || null);
+    const target = Number(profile().targetKg);
+    let scale = 1;
+    if (b && target && w) {
+      const diff = (w - target) / target; // e.g. +0.1 = 10% over
+      scale = Math.max(0.92, Math.min(1.08, 1 + diff * 0.6));
+    } else if (b) {
+      if (b.value < 18.5) scale = 0.94;
+      else if (b.value >= 30) scale = 1.07;
+      else if (b.value >= 25) scale = 1.04;
+      else scale = 1;
+    }
+    fig.style.setProperty('--fig-scale', String(scale));
+    const label = $('#figLabel');
+    if (label) {
+      if (!last) label.textContent = 'Weight log nahi — trend yahan dikhega';
+      else if (target) label.textContent = `${w} kg · target ${target} kg`;
+      else if (b) label.textContent = `${b.value} BMI · ${b.band.toLowerCase()}`;
+      else label.textContent = `${w} kg logged`;
+    }
+    // trigger breathe once when Body becomes visible
+    fig.classList.remove('is-breathe');
+    void fig.offsetWidth;
+    fig.classList.add('is-breathe');
+  }
+
+  function renderDailySuggest() {
+    const box = $('#dailySuggest');
+    const list = $('#sList');
+    const pill = $('#sGoalPill');
+    const F = foodAPI();
+    if (!box || !list || !F) return;
+    const totals = F.totals(todayMeals());
+    const t = targetsForToday();
+    const w = S.latestWeight();
+    const weightKg = w ? w.kg : profile().weightKg;
+    const suggestions = F.suggestDaily(totals, profile(), weightKg);
+    if (pill) pill.textContent = t ? `${t.kcal} kcal target` : 'weight se';
+    list.innerHTML = suggestions.map((sug) => {
+      const picks = sug.picks.map((f) => {
+        const it = F.item({ dish: f.id, qty: 1 });
+        return `<span class="s-pick">${escapeHtml(f.name)} <small>${it.kcal} kcal · ${it.p}P</small></span>`;
+      }).join('');
+      const firstId = sug.picks[0] ? sug.picks[0].id : '';
+      return `<div class="s-item">
+        <div class="s-item-head"><b>${escapeHtml(sug.title)}</b><small>${sug.picks.length} dishes</small></div>
+        <div class="s-reason">${escapeHtml(sug.reason)}</div>
+        <div class="s-picks">${picks}</div>
+        <button class="s-add" data-act="suggest-add" data-dish="${escapeHtml(firstId)}">Add ${escapeHtml(sug.picks[0] ? sug.picks[0].name : 'dish')}</button>
+      </div>`;
+    }).join('');
+  }
+
+  function renderNotifyBanner() {
+    const banner = $('#bodyNotifyBanner');
+    if (!banner) return;
+    const perm = notifyPermission();
+    const on = profile().notifications === true;
+    const dismissed = (() => { try { return localStorage.getItem('flowra.notifyDismiss') === '1'; } catch(e){ return false; } })();
+    const allowed = perm === 'default' || perm === 'granted' || perm === 'unsupported';
+    const shouldShow = !on && perm !== 'denied' && !dismissed && allowed;
+    // show if user has at least one meal/weight but no reminders
+    const hasData = (S.weightList && S.weightList().length) || Object.keys(store().meals || {}).length;
+    banner.hidden = !(shouldShow && hasData);
+  }
+
+  function renderCalNote() {
+    const iso = view.selected;
+    const note = (store().notes && store().notes[iso]) || '';
+    const info = infoFor(iso);
+    const calNote = $('#calNote');
+    const calForm = $('#calNoteForm');
+    const input = $('#calNoteInput');
+    if (!calNote || !calForm) return;
+    // period auto-note in Hinglish
+    let periodMsg = '';
+    if (info.recordedPeriod) periodMsg = 'Aapka period is din hai — recorded.';
+    else if (info.predicted) periodMsg = 'Anuman: period is din ho sakta hai (est.).';
+    const text = note ? `Note: “${escapeHtml(note)}”` : '';
+    const combined = [periodMsg && `<b>${periodMsg}</b>`, text].filter(Boolean).join('<br>');
+    calNote.innerHTML = combined || 'Koi note nahi — neeche likh sakte ho.';
+    calNote.hidden = false;
+    calForm.hidden = false;
+    if (input && document.activeElement !== input) input.value = note;
+  }
+
   function renderBody() {
     renderWeight();
     renderTargets();
     renderMeals();
     renderFoodHistory();
+    renderBodyFigure();
+    renderDailySuggest();
+    renderNotifyBanner();
   }
 
   /* ---------------- the meal sheet ---------------- */
@@ -1623,6 +1722,38 @@
     if (save) save.disabled = false;
   }
 
+  function renderMealSuggest(file) {
+    const box = $('#mealSuggest');
+    const row = $('#suggestRow');
+    const mode = $('#suggestMode');
+    const label = $('#suggestLabel');
+    const F = foodAPI();
+    if (!box || !row || !F) return;
+    if (!file) { box.hidden = true; return; }
+    const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+    if (label) label.textContent = 'Photo se sujhav';
+    if (mode) mode.textContent = isOnline ? 'online · table se' : 'offline · table se';
+    box.hidden = false;
+    row.innerHTML = `<span class="suggest-chip"><span class="spin"></span><small>Analyzing photo…</small></span>`;
+    const fname = file.name || '';
+    setTimeout(() => {
+      const sug = F.suggestForPhoto(fname);
+      row.innerHTML = sug.map((s) => `
+        <button class="suggest-chip ${mealDraft.dish === s.food.id ? 'is-on' : ''}" data-act="meal-pick" data-dish="${s.food.id}">
+          <b>${escapeHtml(s.food.name)}</b>
+          <small>${s.food.kcal} kcal · ${s.food.unit}</small>
+          <span class="conf">${s.confidence}% match</span>
+        </button>`).join('');
+      // auto-select top if nothing selected
+      if (!mealDraft.dish && sug[0]) {
+        mealDraft.dish = sug[0].food.id;
+        renderMealPicks($('#mealSearch').value);
+        renderMealPicked();
+        renderPortions();
+      }
+    }, 700);
+  }
+
   function openMeal() {
     const el = $('#meal');
     if (!el) return;
@@ -1635,6 +1766,8 @@
     if (img) { img.hidden = true; img.removeAttribute('src'); }
     const empty = $('#photoEmpty');
     if (empty) empty.hidden = false;
+    const sugBox = $('#mealSuggest');
+    if (sugBox) sugBox.hidden = true;
     renderMealPicks('');
     renderPortions();
     renderMealPicked();
@@ -1803,6 +1936,7 @@
       file.addEventListener('change', async () => {
         const f = file.files && file.files[0];
         if (!f) return;
+        renderMealSuggest(f);
         const data = await shrinkImage(f);
         mealDraft.photo = data;
         const empty = $('#photoEmpty');
@@ -1952,6 +2086,60 @@
           feedback('select');
           return;
         }
+        if (act === 'enable-notify') {
+          const perm = notifyPermission();
+          if (perm === 'default') requestNotificationPermission();
+          S.update((st)=> { st.profile.notifications = true; });
+          try { localStorage.removeItem('flowra.notifyDismiss'); } catch(e){}
+          refreshReminderSchedule();
+          renderNotifyBanner();
+          renderSettings();
+          feedback('save');
+          toast('Reminders on — period + daily log dono');
+          return;
+        }
+        if (act === 'dismiss-notify') {
+          try { localStorage.setItem('flowra.notifyDismiss','1'); } catch(e){}
+          renderNotifyBanner();
+          return;
+        }
+        if (act === 'suggest-add') {
+          const dish = t.getAttribute('data-dish');
+          if (!dish) return;
+          const iso = C.ymd(new Date());
+          S.addMeal(iso, { id: S.uid ? S.uid() : Date.now().toString(36), dish, qty: 1, photo: null, at: Date.now() });
+          feedback('save');
+          renderBody();
+          const f = foodAPI().BY_ID[dish];
+          toast(`${f ? f.name : 'Dish'} added — aapke weight ke hisab se`);
+          return;
+        }
+        if (act === 'save-cal-note') {
+          const iso = view.selected;
+          const input = $('#calNoteInput');
+          const val = input ? input.value.trim().slice(0,200) : '';
+          S.update((st)=> {
+            if (val) st.notes[iso] = val;
+            else delete st.notes[iso];
+          });
+          feedback('save');
+          renderCalNote();
+          renderCalendar();
+          renderHistory();
+          toast(val ? 'Note saved' : 'Note hata diya');
+          return;
+        }
+        if (act === 'clear-cal-note') {
+          const iso = view.selected;
+          S.update((st)=> { delete st.notes[iso]; });
+          const input = $('#calNoteInput');
+          if (input) input.value = '';
+          feedback('close');
+          renderCalNote();
+          renderCalendar();
+          toast('Note hata diya');
+          return;
+        }
         if (act === 'open-plan-from-buddy') { openPlan(); return; }
         if (act === 'care-timer') { closeCare(); openTimer(); return; }
         if (act === 'close-timer') { closeTimer(); return; }
@@ -2079,6 +2267,7 @@
     renderInfoRows();
     renderHistory();
     renderCalendar();
+    renderCalNote();
   }
 
   function confirmDelete() {
@@ -3105,7 +3294,7 @@
     openCare, closeCare, closeTopLayer, syncSheetFlag, sound, haptic, feedback, renderFaces, renderMoodPreview, renderMood,
     openTimer, closeTimer, bindTimer, timerStart, timerPause, timerReset, timerRender, timer,
     renderLateCard, renderPlanCard, renderPlan, openPlan, closePlan, planOpen, phaseKey, renderCarePlanList,
-    renderBody, renderFoodHistory, historyLabel, historyLongLabel, openMeal, closeMeal, saveMeal, openBodySetup, closeBodySetup, saveBodySetup, mealDraft,
+    renderBody, renderFoodHistory, historyLabel, historyLongLabel, renderBodyFigure, renderDailySuggest, renderNotifyBanner, renderCalNote, renderMealSuggest, openMeal, closeMeal, saveMeal, openBodySetup, closeBodySetup, saveBodySetup, mealDraft,
     pushNotification, renderNotifyStatus, refreshNativePermission, scheduleNativeDaily,
     scheduleNativeReminders, refreshReminderSchedule, renderReminderPlan, reminderClock, upcomingReminders
   };

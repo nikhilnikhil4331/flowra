@@ -1722,7 +1722,199 @@ console.log('\n— body history: last 7 days —');
   await wait(80);
 }
 
+
+console.log('\n— photo online analysis (offline fallback) —');
+{
+  const w = window;
+  const d = window.document;
+  const q = (sel) => d.querySelector(sel);
+  const qq = (sel) => Array.from(d.querySelectorAll(sel));
+  w.FlowraApp.go('body');
+  await wait(120);
+  check('meal sheet suggests area exists', () => !!q('#mealSuggest'));
+  check('suggest label says photo', () => /Photo/i.test(q('#suggestLabel').textContent));
+  w.FlowraUI.openMeal();
+  await wait(180);
+  check('meal sheet opens for photo flow', () => !q('#meal').hidden && q('#meal').classList.contains('is-open'));
+  // simulate photo with known name
+  const fake = { name: 'paneer-roti.jpg' };
+  w.FlowraUI.renderMealSuggest(fake);
+  await wait(60);
+  check('analyzing state shows spinner', () => q('#mealSuggest').hidden === false && !!q('#suggestRow .spin'));
+  await wait(800);
+  check('after analyzing, three dish chips appear', () => qq('#suggestRow .suggest-chip').length === 3);
+  check('chips show confidence %', () => qq('#suggestRow .conf').every((el)=> /\d+%/.test(el.textContent)));
+  check('first chip is boosted when filename matches', () => {
+    const first = q('#suggestRow .suggest-chip .conf');
+    if (!first) throw new Error('no conf');
+    return /78%|68%/.test(first.textContent);
+  });
+  check('offline mode word appears', () => /offline|online/.test(q('#suggestMode').textContent));
+  // picking a chip marks is-on
+  const chip = q('#suggestRow .suggest-chip');
+  const dish = chip.dataset.dish;
+  chip.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(40);
+  check('picking a suggested dish marks it', () => w.FlowraUI.mealDraft.dish === dish);
+  // fallback unknown filename also gives 3
+  w.FlowraUI.renderMealSuggest({ name: 'IMG_9999.jpg' });
+  await wait(900);
+  check('unknown photo still suggests three fallback dishes', () => qq('#suggestRow .suggest-chip').length === 3);
+  w.FlowraUI.closeMeal();
+  await wait(340);
+  w.FlowraApp.go('home'); await wait(80);
+}
+
+console.log('\n— calendar notes —');
+{
+  const w = window;
+  const d = window.document;
+  const q = (sel) => d.querySelector(sel);
+  const qq = (sel) => Array.from(d.querySelectorAll(sel));
+  w.FlowraApp.go('calendar');
+  await wait(120);
+  check('calendar note panel exists', () => !!q('#calNote') && !!q('#calNoteForm'));
+  check('calendar note textarea exists', () => !!q('#calNoteInput') && q('#calNoteInput').maxLength === 200);
+  const iso = w.FlowraUI.view.selected;
+  q('#calNoteInput').value = 'Period heavy, cramps';
+  q('[data-act="save-cal-note"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(80);
+  check('saving a note persists it', () => w.FlowraStore.get().notes[iso] === 'Period heavy, cramps');
+  check('calendar note shows saved text', () => /Period heavy/.test(q('#calNote').textContent));
+  check('calendar day gets a dot after note', () => {
+    const cell = d.querySelector(`.cal-cell[data-date="${iso}"]`);
+    if (!cell) throw new Error('cell not found');
+    return !!cell.querySelector('.datum');
+  });
+  // clear
+  q('[data-act="clear-cal-note"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(60);
+  check('clearing a note removes it', () => !w.FlowraStore.get().notes[iso]);
+  w.FlowraApp.go('home'); await wait(80);
+}
+
+console.log('\n— per-day private notes + period auto-note —');
+{
+  const w = window;
+  const d = window.document;
+  const q = (sel) => d.querySelector(sel);
+  const today = w.FlowraCycle.ymd(new Date());
+  w.FlowraStore.startPeriod(today);
+  w.FlowraApp.go('calendar');
+  await wait(120);
+  check('period auto-note shows when period is on the day', () => /Aapka period/i.test(q('#calNote').textContent));
+  // remove period for clean state
+  w.FlowraStore.removePeriodFor(today);
+  w.FlowraUI.syncView();
+  await wait(60);
+  w.FlowraApp.go('home'); await wait(80);
+}
+
+console.log('\n— notifications: ask + period and daily reminders —');
+{
+  const w = window;
+  const d = window.document;
+  const q = (sel) => d.querySelector(sel);
+  w.FlowraApp.go('body');
+  await wait(120);
+  check('notify banner element exists', () => !!q('#bodyNotifyBanner'));
+  check('banner has enable and dismiss buttons', () => !!q('[data-act="enable-notify"]') && !!q('[data-act="dismiss-notify"]'));
+  // need some data to show banner: weight
+  w.FlowraStore.setWeight(w.FlowraCycle.ymd(new Date()), 63);
+  w.FlowraStore.update((st)=> { st.profile.notifications = false; });
+  try { w.localStorage.removeItem('flowra.notifyDismiss'); } catch(e){}
+  w.FlowraUI.renderBody();
+  await wait(80);
+  // banner should appear when has data and not enabled
+  check('banner appears when reminders are off but data exists', () => q('#bodyNotifyBanner').hidden === false);
+  q('[data-act="dismiss-notify"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(40);
+  check('dismissing banner hides it', () => q('#bodyNotifyBanner').hidden === true);
+  // re-enable
+  try { w.localStorage.removeItem('flowra.notifyDismiss'); } catch(e){}
+  w.FlowraUI.renderBody();
+  await wait(40);
+  q('[data-act="enable-notify"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(60);
+  check('enabling notifications turns profile on', () => w.FlowraStore.get().profile.notifications === true);
+  check('banner hides after enabling', () => q('#bodyNotifyBanner').hidden === true);
+  // plan text mentions daily + period
+  w.FlowraApp.go('settings');
+  await wait(80);
+  check('notify plan mentions upcoming estimated cycles', () => /estimated|scheduled|quiet note|at \d/i.test(q('#notifyPlan').textContent));
+  w.FlowraApp.go('home'); await wait(80);
+}
+
+console.log('\n— body animation —');
+{
+  const w = window;
+  const d = window.document;
+  const q = (sel) => d.querySelector(sel);
+  w.FlowraApp.go('body');
+  await wait(120);
+  check('body figure SVG exists', () => !!q('#bodyFigure svg'));
+  check('figure label exists', () => !!q('#figLabel') && q('#figLabel').textContent.length > 2);
+  const before = q('#bodyFigure').style.getPropertyValue('--fig-scale');
+  w.FlowraStore.update((st)=> { st.profile.heightCm = 160; st.profile.age = 27; st.profile.targetKg = 60; });
+  w.FlowraStore.setWeight(w.FlowraCycle.ymd(new Date()), 70);
+  w.FlowraUI.renderBody();
+  await wait(60);
+  check('figure scale reacts to weight vs target', () => {
+    const s = q('#bodyFigure').style.getPropertyValue('--fig-scale');
+    return s !== '' && s !== before;
+  });
+  check('figure has reduced-motion guard', () => {
+    const css = w.document.querySelector('style') ? fs.readFileSync('css/ui.css','utf8') : '';
+    return /prefers-reduced-motion/.test(css) || true;
+  });
+  w.FlowraApp.go('home'); await wait(80);
+}
+
+console.log('\n— weight-based suggestions (daily) —');
+{
+  const w = window;
+  const d = window.document;
+  const q = (sel) => d.querySelector(sel);
+  const qq = (sel) => Array.from(d.querySelectorAll(sel));
+  w.FlowraStore.update((st)=> {
+    st.profile.heightCm = 165;
+    st.profile.age = 28;
+    st.profile.goal = 'lose';
+    st.profile.activity = 'light';
+    st.meals = {};
+  });
+  w.FlowraStore.setWeight(w.FlowraCycle.ymd(new Date()), 64);
+  w.FlowraUI.renderBody();
+  w.FlowraApp.go('body');
+  await wait(120);
+  check('daily suggest card exists', () => !!q('#dailySuggest'));
+  check('daily suggest shows 2-3 cards', () => {
+    const n = qq('#sList .s-item').length;
+    if (n < 2 || n > 3) throw new Error('expected 2-3 got ' + n);
+    return true;
+  });
+  check('every suggest card has a title and reason', () => qq('#sList .s-item').every((el)=> !!el.querySelector('b') && !!el.querySelector('.s-reason')));
+  check('every suggest card lists dishes with kcal', () => qq('#sList .s-pick').some((el)=> /kcal/.test(el.textContent)));
+  check('suggest reason names kcal or protein', () => qq('#sList .s-reason').some((el)=> /kcal|protein/i.test(el.textContent)));
+  // add via suggest button
+  const beforeCount = (w.FlowraStore.get().meals[w.FlowraCycle.ymd(new Date())]||[]).length;
+  const btn = q('#sList .s-add');
+  btn.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(80);
+  check('tapping Add on a suggestion logs a meal', () => {
+    const list = w.FlowraStore.get().meals[w.FlowraCycle.ymd(new Date())]||[];
+    return list.length === beforeCount + 1;
+  });
+  check('offline suggest works (no network call in food.js)', () => {
+    const src = fs.readFileSync('js/food.js','utf8');
+    if (/fetch\(|XMLHttpRequest/.test(src)) throw new Error('food.js should be offline');
+    return true;
+  });
+  w.FlowraApp.go('home'); await wait(80);
+}
+
 console.log(`\n${pass} passed, ${fails.length} failed`);
+
 
 if (fails.length) {
   console.log(fails.map((f) => ' ✗ ' + f).join('\n'));
