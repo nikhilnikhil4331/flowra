@@ -4,7 +4,7 @@
    ============================================================ */
 // Cache key, not the app version: date-stamp it whenever the shipped files change so
 // every client picks up the new build. (Deliberately decoupled from package.json.)
-const VERSION = 'flowra-2026-12-01.11';
+const VERSION = 'flowra-2026-12-01.12';
 const CORE = [
   './',
   './index.html',
@@ -13,6 +13,7 @@ const CORE = [
   './css/ui.css',
   './js/cycle.js',
   './js/store.js',
+  './js/food.js',
   './js/ui.js',
   './js/guide.js',
   './js/buddy.js',
@@ -22,6 +23,7 @@ const CORE = [
   './fonts/fraunces-latin-var.woff2',
   './fonts/fraunces-latin-var-italic.woff2',
   './icons/icon.svg',
+  './img/start.jpg',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];

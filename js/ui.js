@@ -88,6 +88,7 @@
 
     renderFaces();
     bindTimer();
+    bindBody();
     bindInstall();
     bindGlobal();
     bindSheet();
@@ -940,6 +941,7 @@
     renderLateCard();
     renderPlanCard();
     renderCarePlanList();
+    renderBody();
     renderWeekStrip();
     renderRing();
     renderMood();
@@ -1289,6 +1291,416 @@
     grab.addEventListener('pointercancel', endDrag);
   }
 
+
+  /* =========================================================
+     BODY — weight, daily targets, and what she ate
+     ========================================================= */
+  function foodAPI() { return global.FlowraFood; }
+
+  function todayMeals() {
+    const iso = C.ymd(new Date());
+    return (store().meals && store().meals[iso]) || [];
+  }
+
+  function bodyProfile() { return profile(); }
+
+  function targetsForToday() {
+    const F = foodAPI();
+    if (!F) return null;
+    const w = S.latestWeight();
+    return F.targets(bodyProfile(), w ? w.kg : bodyProfile().weightKg);
+  }
+
+  function renderWeight() {
+    const F = foodAPI();
+    const list = S.weightList ? S.weightList() : [];
+    const last = list.length ? list[list.length - 1] : null;
+    const now = $('#wNow');
+    if (now) now.textContent = last ? String(last.kg) : '—';
+    const sub = $('#wSub');
+    if (sub) {
+      if (!list.length) sub.textContent = 'Log your weight to start a trend.';
+      else {
+        const week = list.length > 1 ? Math.round((last.kg - list[0].kg) * 10) / 10 : 0;
+        sub.textContent = `${list.length} log${list.length > 1 ? 's' : ''} · ${week > 0 ? '+' : ''}${week} kg since you started`;
+      }
+    }
+    const target = Number(bodyProfile().targetKg);
+    const bmiBox = $('#wBmi');
+    if (F && bmiBox) {
+      const b = F.bmi(last ? last.kg : null, bodyProfile().heightCm);
+      bmiBox.hidden = !b;
+      if (b) bmiBox.innerHTML = `<b>${b.value}</b><small>BMI</small>`;
+    }
+    const note = $('#wNote');
+    if (note && F) {
+      const b = F.bmi(last ? last.kg : null, bodyProfile().heightCm);
+      const bits = [];
+      if (b) bits.push(`${b.band} for BMI (a rough screen, not a diagnosis).`);
+      if (target) {
+        const diff = Math.round((last ? last.kg : 0) * 10 - target * 10) / 10;
+        bits.push(diff === 0 ? 'You are at your target weight.'
+          : `${Math.abs(diff)} kg ${diff > 0 ? 'above' : 'below'} your ${target} kg target.`);
+      }
+      note.textContent = bits.length ? bits.join(' ') : 'BMI is a rough screen, not a diagnosis.';
+    }
+    drawSpark(list, target || null);
+    return last;
+  }
+
+  function drawSpark(list, targetKg) {
+    const svg = $('#wSpark');
+    if (!svg) return;
+    svg.innerHTML = '';
+    if (!list.length) { svg.setAttribute('hidden', ''); return; }
+    svg.removeAttribute('hidden');
+    const W = 280, H = 64, pad = 6;
+    const values = list.map((p) => p.kg);
+    if (targetKg) values.push(targetKg);
+    let min = Math.min.apply(null, values);
+    let max = Math.max.apply(null, values);
+    if (max - min < 1) { max += 0.6; min -= 0.6; }
+    const x = (i) => (list.length === 1 ? W / 2 : pad + (i * (W - pad * 2)) / (list.length - 1));
+    const y = (v) => pad + ((max - v) / (max - min)) * (H - pad * 2);
+    const pts = list.map((p, i) => `${x(i).toFixed(1)},${y(p.kg).toFixed(1)}`);
+    const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+    defs.innerHTML = `<linearGradient id="wSparkFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#EA0A6D" stop-opacity=".18"/>
+      <stop offset="100%" stop-color="#EA0A6D" stop-opacity="0"/></linearGradient>`;
+    svg.appendChild(defs);
+    if (list.length > 1) {
+      const area = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+      area.setAttribute('class', 's-area');
+      area.setAttribute('points', `${x(0)},${H} ${pts.join(' ')} ${x(list.length - 1)},${H}`);
+      svg.appendChild(area);
+    }
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    line.setAttribute('class', 's-line');
+    line.setAttribute('points', pts.join(' '));
+    svg.appendChild(line);
+    if (targetKg) {
+      const goal = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      goal.setAttribute('class', 's-goal');
+      goal.setAttribute('x1', 0); goal.setAttribute('x2', W);
+      goal.setAttribute('y1', y(targetKg).toFixed(1)); goal.setAttribute('y2', y(targetKg).toFixed(1));
+      svg.appendChild(goal);
+    }
+    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    dot.setAttribute('class', 's-dot');
+    dot.setAttribute('cx', x(list.length - 1).toFixed(1));
+    dot.setAttribute('cy', y(list[list.length - 1].kg).toFixed(1));
+    dot.setAttribute('r', '3.4');
+    svg.appendChild(dot);
+  }
+
+  function bar(label, value, target, unit, cls) {
+    const pct = target ? Math.min(100, Math.round((value / target) * 100)) : 0;
+    return `<div>
+      <div class="m-bar-label"><span>${escapeHtml(label)}</span><b>${Math.round(value * 10) / 10}${unit} <small style="color:var(--text-3);font-weight:400">/ ${target || '—'}</small></b></div>
+      <div class="m-track"><div class="m-fill ${cls}${target && value > target * 1.05 ? ' is-over' : ''}" style="width:${pct}%"></div></div>
+    </div>`;
+  }
+
+  function renderTargets() {
+    const bars = $('#mBars');
+    const note = $('#mNote');
+    const goalPill = $('#mGoal');
+    const F = foodAPI();
+    if (!bars || !F) return;
+    const t = targetsForToday();
+    const totals = F.totals(todayMeals());
+    if (!t) {
+      bars.innerHTML = `<div class="m-track"><div class="m-fill" style="width:0%"></div></div>`;
+      if (note) note.textContent = 'Height, age aur goal bharo — calorie aur protein estimate ban jayega. (Targets → "Targets" button.)';
+      if (goalPill) goalPill.textContent = 'set up';
+      return;
+    }
+    bars.innerHTML =
+      bar('Calories', totals.kcal, t.kcal, ' kcal', '') +
+      bar('Protein', totals.p, t.p, ' g', ' is-protein') +
+      bar('Iron', totals.fe, t.fe, ' mg', ' is-iron');
+    if (goalPill) goalPill.textContent = `${t.lowKcal}–${t.highKcal} kcal`;
+    if (note) {
+      note.textContent = `${t.basis}. Target ek range hai: ${t.lowKcal}–${t.highKcal} kcal, protein ~${t.p} g, iron ~${t.fe} mg, paani ~${t.water} L. Ye estimate hai — prescription nahi.`;
+    }
+  }
+
+  function renderMeals() {
+    const list = $('#mealList');
+    const empty = $('#mealEmpty');
+    const sum = $('#mealsSum');
+    const F = foodAPI();
+    if (!list || !F) return;
+    const meals = todayMeals();
+    const totals = F.totals(meals);
+    if (sum) sum.textContent = meals.length ? `${totals.kcal} kcal · ${totals.p} g protein` : '';
+    if (empty) empty.hidden = meals.length > 0;
+    list.innerHTML = meals.map((m) => {
+      const f = F.BY_ID[m.dish];
+      const it = F.item(m);
+      const name = f ? f.name : m.dish;
+      return `<div class="meal-row" data-meal-row="${escapeHtml(m.id)}">
+        ${m.photo
+          ? `<img class="meal-thumb" src="${escapeHtml(m.photo)}" alt="">`
+          : `<span class="meal-thumb is-empty"><svg width="16" height="16"><use href="#i-leaf"/></svg></span>`}
+        <div class="meal-copy">
+          <b>${escapeHtml(name)}</b>
+          <small>${it.qty} × ${f ? f.unit : ''} · ${it.p} g protein · ${it.fe} mg iron</small>
+        </div>
+        <span class="meal-kcal">${it.kcal}</span>
+        <button class="meal-del" data-act="meal-del" data-meal="${escapeHtml(m.id)}" aria-label="Remove ${escapeHtml(name)}">
+          <svg width="12" height="12"><use href="#i-close"/></svg>
+        </button>
+      </div>`;
+    }).join('');
+    const line = $('#bodyBuddyLine');
+    if (line) {
+      const t = targetsForToday();
+      line.textContent = t
+        ? `${totals.kcal} / ${t.kcal} kcal · ask me`
+        : 'ask about today\'s food';
+    }
+  }
+
+  function renderBody() {
+    renderWeight();
+    renderTargets();
+    renderMeals();
+  }
+
+  /* ---------------- the meal sheet ---------------- */
+  const mealDraft = { dish: null, qty: 1, photo: null };
+
+  function renderMealPicks(query) {
+    const box = $('#mealPicks');
+    const F = foodAPI();
+    if (!box || !F) return;
+    const rows = F.search(query);
+    box.innerHTML = rows.map((f) => `
+      <button class="meal-pick ${mealDraft.dish === f.id ? 'is-on' : ''}" data-act="meal-pick" data-dish="${f.id}" role="option" aria-selected="${mealDraft.dish === f.id}">
+        <b>${escapeHtml(f.name)}</b>
+        <small>${f.kcal} kcal · ${f.p} g P · ${f.unit}</small>
+      </button>`).join('') || '<p class="meal-picked">Kuch nahi mila — doosra naam try karo.</p>';
+  }
+
+  function renderPortions() {
+    const row = $('#portionRow');
+    const F = foodAPI();
+    if (!row || !F) return;
+    row.innerHTML = F.PORTIONS.map((q) =>
+      `<button class="portion-btn ${mealDraft.qty === q ? 'is-on' : ''}" data-act="meal-qty" data-qty="${q}" aria-pressed="${mealDraft.qty === q}">${q}×</button>`).join('');
+  }
+
+  function renderMealPicked() {
+    const F = foodAPI();
+    const out = $('#mealPicked');
+    const save = $('#mealSave');
+    if (!out || !F) return;
+    if (!mealDraft.dish) {
+      out.textContent = 'Kuch nahi chuna abhi.';
+      if (save) save.disabled = true;
+      return;
+    }
+    const it = F.item(mealDraft);
+    out.textContent = `${it.food.name} · ${it.qty} × ${it.food.unit} → ${it.kcal} kcal · ${it.p} g protein · ${it.fe} mg iron.`;
+    if (save) save.disabled = false;
+  }
+
+  function openMeal() {
+    const el = $('#meal');
+    if (!el) return;
+    mealDraft.dish = null;
+    mealDraft.qty = 1;
+    mealDraft.photo = null;
+    const search = $('#mealSearch');
+    if (search) search.value = '';
+    const img = $('#photoPreview');
+    if (img) { img.hidden = true; img.removeAttribute('src'); }
+    const empty = $('#photoEmpty');
+    if (empty) empty.hidden = false;
+    renderMealPicks('');
+    renderPortions();
+    renderMealPicked();
+    view.lastFocus = document.activeElement;
+    el.hidden = false;
+    const appEl = $('#app');
+    if (appEl) appEl.setAttribute('inert', '');
+    requestAnimationFrame(() => el.classList.add('is-open'));
+    document.body.style.overflow = 'hidden';
+    feedback('open');
+    syncSheetFlag();
+    if (global.FlowraBuddy && global.FlowraBuddy.hideWhisper) global.FlowraBuddy.hideWhisper();
+  }
+
+  function closeMeal() {
+    const el = $('#meal');
+    if (!el) return;
+    if (el.classList.contains('is-open')) feedback('close');
+    el.classList.remove('is-open');
+    const appEl = $('#app');
+    if (appEl) appEl.removeAttribute('inert');
+    document.body.style.overflow = '';
+    syncSheetFlag();
+    setTimeout(() => { el.hidden = true; syncSheetFlag(); }, 300);
+  }
+
+  function saveMeal() {
+    if (!mealDraft.dish) return;
+    const iso = C.ymd(new Date());
+    S.addMeal(iso, {
+      id: S.uid ? S.uid() : Date.now().toString(36),
+      dish: mealDraft.dish,
+      qty: mealDraft.qty,
+      photo: mealDraft.photo || null,
+      at: Date.now()
+    });
+    feedback('save');
+    closeMeal();
+    renderBody();
+    const F = foodAPI();
+    const f = F.BY_ID[mealDraft.dish];
+    toast(`${f ? f.name : 'Meal'} added`);
+    if (global.FlowraBuddy && global.FlowraBuddy.react) {
+      global.FlowraBuddy.react('saved', `Noted: ${f ? f.name : 'meal'}. I will count it against today.`);
+    }
+  }
+
+  /* A photo is shrunk on the device before it is stored — the same picture at
+     320 px is ~20 KB instead of 4 MB, which is what keeps localStorage honest. */
+  function shrinkImage(file) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (v) => { if (!settled) { settled = true; resolve(v); } };
+      setTimeout(() => done(null), 5000);
+      try {
+        const reader = new FileReader();
+        reader.onerror = () => done(null);
+        reader.onload = () => {
+          const raw = String(reader.result || '');
+          if (!raw) return done(null);
+          const img = new global.Image();
+          img.onerror = () => done(null);
+          img.onload = () => {
+            try {
+              const max = 320;
+              const scale = Math.min(1, max / Math.max(img.width || max, img.height || max));
+              const w = Math.max(1, Math.round((img.width || max) * scale));
+              const h = Math.max(1, Math.round((img.height || max) * scale));
+              const canvas = document.createElement('canvas');
+              canvas.width = w; canvas.height = h;
+              const ctx = canvas.getContext ? canvas.getContext('2d') : null;
+              if (!ctx) return done(null);
+              ctx.drawImage(img, 0, 0, w, h);
+              done(canvas.toDataURL('image/jpeg', 0.7));
+            } catch (e) { done(null); }
+          };
+          img.src = raw;
+        };
+        reader.readAsDataURL(file);
+      } catch (e) { done(null); }
+    });
+  }
+
+  /* ---------------- body setup ---------------- */
+  function renderBodySetup() {
+    const F = foodAPI();
+    const p = bodyProfile();
+    const h = $('#setHeight'); if (h) h.value = p.heightCm || '';
+    const a = $('#setAge'); if (a) a.value = p.age || '';
+    const t = $('#setTarget'); if (t) t.value = p.targetKg || '';
+    const goal = $('#setGoal');
+    const act = $('#setActivity');
+    if (F && goal) {
+      goal.innerHTML = Object.keys(F.GOALS).map((k) =>
+        `<button data-act="body-goal" data-goal="${k}" class="${p.goal === k ? 'is-on' : ''}" aria-pressed="${p.goal === k}">${escapeHtml(F.GOALS[k])}</button>`).join('');
+    }
+    if (F && act) {
+      act.innerHTML = Object.keys(F.ACTIVITY).map((k) =>
+        `<button data-act="body-activity" data-activity="${k}" class="${(p.activity || 'light') === k ? 'is-on' : ''}" aria-pressed="${(p.activity || 'light') === k}">${escapeHtml(F.ACTIVITY[k].label)}</button>`).join('');
+    }
+  }
+
+  function openBodySetup() {
+    const el = $('#bodySetup');
+    if (!el) return;
+    renderBodySetup();
+    view.lastFocus = document.activeElement;
+    el.hidden = false;
+    const appEl = $('#app');
+    if (appEl) appEl.setAttribute('inert', '');
+    requestAnimationFrame(() => el.classList.add('is-open'));
+    document.body.style.overflow = 'hidden';
+    feedback('open');
+    syncSheetFlag();
+  }
+
+  function closeBodySetup() {
+    const el = $('#bodySetup');
+    if (!el) return;
+    if (el.classList.contains('is-open')) feedback('close');
+    el.classList.remove('is-open');
+    const appEl = $('#app');
+    if (appEl) appEl.removeAttribute('inert');
+    document.body.style.overflow = '';
+    syncSheetFlag();
+    setTimeout(() => { el.hidden = true; syncSheetFlag(); }, 300);
+  }
+
+  function saveBodySetup() {
+    const h = Number($('#setHeight').value);
+    const a = Number($('#setAge').value);
+    const t = Number($('#setTarget').value);
+    S.update((st) => {
+      st.profile.heightCm = h >= 100 && h <= 230 ? h : null;
+      st.profile.age = a >= 11 && a <= 90 ? a : null;
+      st.profile.targetKg = t >= 30 && t <= 300 ? Math.round(t * 10) / 10 : null;
+    });
+    feedback('save');
+    closeBodySetup();
+    renderBody();
+    const k = targetsForToday();
+    toast(k ? `Target set — about ${k.kcal} kcal a day` : 'Saved. Add height and age for a target.');
+  }
+
+  function bindBody() {
+    const form = $('#wForm');
+    if (form) {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = $('#wInput');
+        const kg = Number(input && input.value);
+        if (!(kg > 25 && kg < 300)) { toast('Weight 25–300 kg ke beech likho'); return; }
+        S.setWeight(C.ymd(new Date()), kg);
+        if (input) input.value = '';
+        feedback('save');
+        renderBody();
+        toast('Weight logged');
+      });
+    }
+    const search = $('#mealSearch');
+    if (search) {
+      search.addEventListener('input', () => renderMealPicks(search.value));
+    }
+    const file = $('#mealPhoto');
+    if (file) {
+      file.addEventListener('change', async () => {
+        const f = file.files && file.files[0];
+        if (!f) return;
+        const data = await shrinkImage(f);
+        mealDraft.photo = data;
+        const empty = $('#photoEmpty');
+        const img = $('#photoPreview');
+        if (data && img) {
+          img.src = data;
+          img.hidden = false;
+          if (empty) empty.hidden = true;
+        } else if (empty) {
+          empty.querySelector('b').textContent = 'Photo nahi padh paye';
+        }
+      });
+    }
+  }
+
   /* =========================================================
      GLOBAL EVENTS
      ========================================================= */
@@ -1389,6 +1801,40 @@
         }
         if (act === 'plan-tab') { renderPlan(t.getAttribute('data-plan')); return; }
         if (act === 'care-plan') { closeCare(); openPlan(); return; }
+        if (act === 'open-meal') { openMeal(); return; }
+        if (act === 'close-meal') { closeMeal(); return; }
+        if (act === 'save-meal') { saveMeal(); return; }
+        if (act === 'meal-pick') {
+          mealDraft.dish = t.getAttribute('data-dish');
+          renderMealPicks($('#mealSearch').value);
+          renderMealPicked();
+          feedback('select');
+          return;
+        }
+        if (act === 'meal-qty') {
+          mealDraft.qty = Number(t.getAttribute('data-qty')) || 1;
+          renderPortions();
+          renderMealPicked();
+          feedback('tap');
+          return;
+        }
+        if (act === 'meal-del') {
+          S.removeMeal(C.ymd(new Date()), t.getAttribute('data-meal'));
+          feedback('close');
+          renderBody();
+          return;
+        }
+        if (act === 'open-body-setup') { openBodySetup(); return; }
+        if (act === 'close-body-setup') { closeBodySetup(); return; }
+        if (act === 'save-body-setup') { saveBodySetup(); return; }
+        if (act === 'body-goal' || act === 'body-activity') {
+          const key = act === 'body-goal' ? 'goal' : 'activity';
+          const val = t.getAttribute(act === 'body-goal' ? 'data-goal' : 'data-activity');
+          S.update((st) => { st.profile[key] = val; });
+          renderBodySetup();
+          feedback('select');
+          return;
+        }
         if (act === 'open-plan-from-buddy') { openPlan(); return; }
         if (act === 'care-timer') { closeCare(); openTimer(); return; }
         if (act === 'close-timer') { closeTimer(); return; }
@@ -1786,6 +2232,10 @@
     const timerSheet = $('#timer');
     if (timerSheet && !timerSheet.hidden && timerSheet.classList.contains('is-open')) { closeTimer(); return true; }
     if (planOpen()) { closePlan(); return true; }
+    const mealSheet = $('#meal');
+    if (mealSheet && !mealSheet.hidden && mealSheet.classList.contains('is-open')) { closeMeal(); return true; }
+    const setupSheet = $('#bodySetup');
+    if (setupSheet && !setupSheet.hidden && setupSheet.classList.contains('is-open')) { closeBodySetup(); return true; }
     if (global.FlowraBuddy && global.FlowraBuddy.isOpen && global.FlowraBuddy.isOpen()) {
       global.FlowraBuddy.close();
       return true;
@@ -2519,6 +2969,7 @@
     openCare, closeCare, closeTopLayer, syncSheetFlag, sound, haptic, feedback, renderFaces, renderMoodPreview, renderMood,
     openTimer, closeTimer, bindTimer, timerStart, timerPause, timerReset, timerRender, timer,
     renderLateCard, renderPlanCard, renderPlan, openPlan, closePlan, planOpen, phaseKey, renderCarePlanList,
+    renderBody, openMeal, closeMeal, saveMeal, openBodySetup, closeBodySetup, saveBodySetup, mealDraft,
     pushNotification, renderNotifyStatus, refreshNativePermission, scheduleNativeDaily,
     scheduleNativeReminders, refreshReminderSchedule, renderReminderPlan, reminderClock, upcomingReminders
   };

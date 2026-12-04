@@ -4,6 +4,29 @@ All notable changes to Flowra are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] — 2026-12-01
+
+Your buddy, your body.
+
+### Added
+- **Eight buddies.** Momo, Pea, Mochi, Lulu and four new friends — Juno the bunny, Nimbu the cloud, Miu the cat and Tara the star. Eight hand-drawn SVG bodies × two new faces: a bright **hello** (week 1) and a **sad** face with a single tear for the heavy days. The chooser is now the last onboarding chapter: *“Meet your buddy.”* Pick one before you enter — Momo is the default, the choice is saved in `profile.buddy` and repainted everywhere (home greeting, Insights header, care guide + Body).
+- **Body — weight and food.** A new 4th tab **`Body`** with:
+  - *Weight.* Log today's kg, see the newest as a large number + a compact BMI (`Mifflin–St Jeor` is **not** used for BMI — plain kg/m² with the band: Below / Healthy / Above — labelled as a rough screen, not a diagnosis). A sparkline of every log and a dashed line for `targetKg` when set.
+  - *Your numbers.* A “Targets” sheet for `heightCm`, `age`, `targetKg`, `goal` (lose / maintain / gain) and `activity` (low / light / active / high). Daily targets are an on-device estimate from Mifflin–St Jeor (female) with a 100 kcal range, protein (1.2–1.6 g·kg⁻¹), iron 15 mg and water 2.5 L. The card says plainly: *“Target ek range hai: … Ye estimate hai — prescription nahi.”*
+  - *Khana — aaj.* Add a meal with a **photo + dish from list** (no network, no vision model). A small bundled table of **60 everyday Indian foods** — dal, rajma, chana, soya, paneer, curd, roti, rice, khichdi, poha, upma, idli, dosa, paratha, sabzi, palak paneer, chole, egg, chicken, fish, sprouts, fruit, nuts and more — each with per-unit kcal, protein, carbs, fat and iron. Search (“dal”, “chawal”, “paneer”), pick, choose `0.5× / 1× / 1.5× / 2×`, add; totals appear against today's targets and per-meal protein + iron. The sheet warns: *“Flowra photo ko pehchanta nahi hai — koi AI vision nahi, sab offline. Neeche list se dish chuno.”*
+  - Photos are shrunk on the device to 320 px JPEG (~20 KB) and kept only for the last 7 days of meals so `localStorage` can never wedge (`prunePhotos`); the numbers stay forever, only the image is dropped. `store.weights` and `store.meals` are merged on load and the newer defaults (`heightCm`, `age`, `activity`, `goal`, `targetKg`, `buddyChosen`) do not clobber an older profile.
+- **Editorial login photo.** A still-life cover (blush linen + chai + wheat + almonds, morning light) for the sign-in screen, with a Hinglish line *“Thoda aaram, thoda apnapan.”* and an English note underneath — both still local-only, no upload.
+
+### Changed
+- **Tabbar is now Home · Body · Calendar · Insights.** Body lives between Home and Calendar.
+- **Chat / buddy bar does not jump.** The thread, header, hint line and chip row all have fixed block sizes + `min-height:0` on the scroll area, so a new bubble never reflows the bar.
+
+### Safety
+- The food numbers are labelled *approx.* everywhere; daily targets carry the *estimate, not a diagnosis/prescription* line and the sheet repeats red-flag advice. No medicine dose is invented; the `no fetch / no dose` assertions still run.
+
+### Notes
+- 373 DOM checks (319 → 373), including the 8-toy chooser, the food table, weight/BMI/spark, dish search + portions, the login hero and the “Body” tab navigation.
+
 ## [2.4.1] — 2026-12-01
 
 A polish pass on the companion: it answers your thumb within a frame, the sheet wears the toy's

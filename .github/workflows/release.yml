@@ -3,7 +3,7 @@ name: Release
 # Push a tag like `v2.0.1` and this builds the download, verifies it, and publishes
 # the release with the matching CHANGELOG section as its notes.
 #
-#   git tag -a v2.4.1 -m "Flowra 2.4.1" && git push origin v2.4.1
+#   git tag -a v2.5.0 -m "Flowra 2.5.0" && git push origin v2.5.0
 #
 # Re-running for an existing tag is safe: it re-uploads the assets instead of failing.
 
