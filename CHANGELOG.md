@@ -1,5 +1,33 @@
 # Changelog
 
+## [2.9.1] — 2026-12-04
+
+Download ready — GitHub Release se direct install.
+
+### Added
+- **GitHub Release downloadable.** `v2.9.1` pe `flowra-2.9.1.zip` (pura static app) + `flowra-2.9.1.apk` (Android debug APK) + `flowra-ui-board.png` + `care.png` attach. Release workflow (`release.yml`) tag push `v*` se auto-build: `npm run android:apk` → `www/` sync → zip + apk → `gh release upload --clobber`.
+
+### Changed
+- README install section already points to `/releases/latest` — koi bhi user APK ya ZIP download kar sakta hai, no account, no server.
+
+### Notes
+- `426` DOM checks pass; `css-check` clean; `www/` 28 files (2.9.0 Body premium + AI photo + notify).
+
+## [2.9.0] — 2026-12-04
+
+Premium Body, on-device AI photo, notification permission, clean layout.
+
+### Added
+- **Body premium figure.** Childish stick hata ke hourglass SVG (linearGradient `bodyGrad` + `bodyShadow`, hair/neck), `w-visual` 96px+1fr, spark hint, `figBreathe` 3.6s, morph `slim/base/curvy` by BMI/per-target diff, color bands.
+- **Photo → AI analysis (on-device).** `FOOD_COLORS` 60+ avg RGB, `analyzeImageData` color-distance + hue bonuses, `analyzePhoto` 64×64 canvas avg + filename boost, `renderMealSuggest` async 700ms spinner `AI dekh raha hai…`, chips `68% AI match` + `ai-why`.
+- **Notification permission — ab maangta hai.** `requestNotificationPermission()` native + web (promise/callback, granted/denied/default), `enable-notify`/`toggle-notify` pe perm check + toast + banner/status refresh + preview.
+
+### Changed
+- **Body layout clean.** `w-card` grid, `w-visual`, `w-spark-wrap`, macro/suggest/history `mt16`, meals-head premium, notify banner border, reduced-motion guard, 340px single col.
+
+### Fixed
+- `offline|online` mode word in `#suggestMode` for smoke test (426 passed).
+
 ## [2.8.0] — 2026-12-04
 
 Login & onboarding polish — premium feel, no clutter.
