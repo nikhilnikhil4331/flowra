@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.11.1] — 2026-12-04
+
+Clean small — revert 20-30 MB bloat, keep figure real + graph.
+
+### Changed
+- Revert `v2.11.0` 28 MB bundle (12 heroes + audio + vendor-gsap) — `www` 24M→1.6M, APK 28M→5.5M. Keeps `v2.10.1` figure real (A/B mix) + premium graph + eye-pleasing Body.
+- Version bump 2.10.1→2.11.1 so latest is clean small.
+
 ## [2.10.1] — 2026-12-04
 
 Body figure real + eye-pleasing rearrange + graph (user: body har jagah mat dalo, size wapas, figure real generate karke select, content rearrange eye pleasing, graph add).
