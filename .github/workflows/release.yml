@@ -172,7 +172,8 @@ jobs:
             [ -s /tmp/notes.md ] && gh release edit "$TAG" --notes-file /tmp/notes.md || true
           fi
           for asset in "dist/flowra-$VERSION.zip" "dist/flowra-$VERSION.apk" \
-                       shots/flowra-ui-board.png shots/care.png; do
+                       shots/flowra-ui-board.png shots/care.png \
+                       shots/01-Home.png shots/02-Calendar.png shots/03-Insights.png shots/04-Mood.png shots/05-Companion.png shots/06-Privacy.png; do
             echo "uploading $asset"
             gh release upload "$TAG" "$asset" --clobber || echo "::warning::upload failed: $asset"
           done
