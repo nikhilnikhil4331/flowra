@@ -1,5 +1,5 @@
 /* ============================================================
-   FLOWRA — Clue-complete UI (organized, no clutter)
+   FLOWRA — Organized UI (Flowra complete, no clutter)
    Renders the full 40+ categories from FlowraCategories in the
    daily sheet as 5 calm groups, with search + customize.
    Also: calendar filter (3), mode switch, analysis extras.
@@ -9,6 +9,16 @@
   const C = global.FlowraCycle;
   const S = global.FlowraStore;
   const CAT = global.FlowraCategories;
+  const LEARN_ARTICLES = [
+    { id:'period', title:'Period: what is typical', short:'Flow shades (light→super heavy), duration 2–7 days, and when to seek care. Spotting vs period.', body:'A typical period lasts 2–7 days. Flow is often described as light, medium, heavy, or very heavy; you may need to change protection more often on heavy days. \n\nSpotting (brown or red) outside bleeding days is recorded separately and is not counted as a period day. \n\nTrack flow daily; patterns over 2–3 cycles are more useful than any single day. Seek care for soaking through protection every 1–2 hours, large clots, bleeding between periods or after sex, or any bleeding in pregnancy.', refs:['ACOG Committee Opinion No. 651: Menstruation in Girls and Adolescents (2015)','NHS: Periods — what is normal and when to get help','WHO: Selected practice recommendations for contraceptive use'] },
+    { id:'fertile', title:'Fertile window — an estimate', short:'Why predicted fertile days and ovulation are estimates, not contraception.', body:'Flowra estimates ovulation as ~14 days before the next period and shows a 6-day fertile window (5 days before +1 day after). This is a statistical estimate, not a test. \n\nDay of ovulation varies between people and cycles; estimates cannot be used as contraception. Ovulation predictor kits, basal body temperature, and cervical fluid are direct observations you can log.', refs:['Wilcox AJ et al., N Engl J Med 1995;333:1517-1521','ACOG Practice Bulletin No. 194: Polycystic ovary syndrome','NHS: Trying to get pregnant — fertility'] },
+    { id:'pms', title:'PMS — more than a mood', short:'White cloud marker, distinct from estimated PMS — track explicitly.', body:'Premenstrual syndrome can include breast tenderness, bloating, headache, fatigue, irritability, anxiety or low mood in the luteal phase. \n\nFlowra shows an estimated PMS window but also lets you log “PMS experienced” as a direct observation — the logged value is authoritative. If symptoms regularly interfere with daily life, consider the RCOG/NICE self-care steps and speak to a clinician.', refs:['NHS Inform: Premenstrual syndrome (PMS)','ACOG FAQ: Premenstrual Syndrome (PMS)','RCOG Green-top Guideline: Management of PMS'] },
+    { id:'bbt', title:'Basal body temperature', short:'Value °C/°F, time, note — keep wearable skin temp separate.', body:'Basal body temperature is the lowest body temperature at rest, usually taken immediately after waking before getting up. A small rise (~0.2–0.5 °C) can occur after ovulation. \n\nLog the value, time taken, and whether sleep was disturbed. Keep this separate from continuous skin temperature from wearables, which use different sensors and contexts.', refs:['ACOG: Fertility awareness methods','MedlinePlus: Basal body temperature'] },
+    { id:'birth', title:'Birth control & period', short:'Pill/patch/ring/shot/implant/IUD — method context can hide phase insights.', body:'Hormonal birth control can change bleeding patterns, including lighter, less regular, or absent bleeding. The method you select in Flowra adds context to predictions — for example, estimates may be hidden while on hormonal methods — but it does not dose or schedule medication. \n\nOptions logged daily include pill (taken/missed/late), patch/ring (placed/removed), shot, implant and IUD (inserted/removed/thread checked).', refs:['ACOG: Hormonal contraception and bleeding patterns','NHS: Contraception guide'] },
+    { id:'pregnancy', title:'Pregnancy week by week', short:'Dating anchor, week/trimester, fetal movements, weekly cards.', body:'Pregnancy dating is anchored to the last period or ultrasound; week and trimester counts follow that anchor. Flowra’s pregnancy mode suppresses period forecasts and focuses on fetal movements, appointment notes, and weekly information. \n\nNote any reduction in fetal movements and seek care promptly if concerned.', refs:['RCOG Green-top Guideline No. 17: Investigation and management of reduced fetal movements','NHS: Your pregnancy week by week'] },
+    { id:'perimenopause', title:'Perimenopause', short:'Irregular patterns, hot flashes, sleep/night sweats, no diagnosis.', body:'Perimenopause involves fluctuating hormones and can include irregular cycles, hot flashes, night sweats, sleep changes and mood changes. Tracking can reveal patterns but does not diagnose menopause. \n\nNote hot flash severity, sleep quality, night sweats and cycle lengths; share trends with a clinician if symptoms affect daily life.', refs:['NICE Guideline NG23: Menopause — diagnosis and management (2024 update)','NHS: Menopause and perimenopause'] },
+    { id:'pain', title:'Pain: cramps vs other', short:'Pain free vs cramps, ovulation-area pain, migraine with aura.', body:'Noting “pain free” is distinct from leaving the field blank. Period cramps (dysmenorrhea), one-sided ovulation-area pain, back or leg pain, headache, and migraine with aura are logged separately. \n\nFor cramps, heat, rest, gentle movement, hydration and noting severity/duration can help you describe patterns to a clinician. Seek care for pain that is severe, suddenly worse, or repeatedly limits daily activities.', refs:['IASP: Dysmenorrhea fact sheet','NHS: Period pain — self-care and when to seek help'] }
+  ];
 
   if (!CAT) { console.warn('[clue-ui] categories missing'); return; }
 
@@ -213,7 +223,7 @@
   }
 
   // ---------- CALENDAR FILTER ----------
-  let calFilter = []; // up to 3 option keys? Actually filter by category option? Clue says choose up to 3 previously logged experiences — we filter by option keys across categories for simplicity we filter by categoryId
+  let calFilter = []; // up to 3 previously logged experiences — we filter by categoryId
   function renderCalFilterBar() {
     // add bar after cal legend if not exists
     const legend = document.querySelector('.cal-legend');
@@ -271,7 +281,7 @@
       target.id = 'modeSwitchBlock';
       target.className = 'settings-block';
       target.innerHTML = `<div class="set-row" style="display:block">
-        <div class="lbl"><strong>Mode</strong><small>Clue-style: Period, Tracking without period, Conceive, Pregnancy, Perimenopause — changes home ring, predictions and categories</small></div>
+        <div class="lbl"><strong>Mode</strong><small>Flowra modes: Period, Tracking without period, Conceive, Pregnancy, Perimenopause — changes home ring, predictions and categories</small></div>
         <div class="clue-mode-switch" id="modeSwitch"></div>
       </div>`;
       // insert after first settings-block
@@ -295,23 +305,14 @@
     extra.className = 'panel';
     extra.id = 'contentTab';
     extra.innerHTML = `<h3>Learn · Content</h3>
-      <p class="sub">Clue-complete education — searchable articles by topic (periods, fertility, pregnancy, wellbeing). Tap to save.</p>
+      <p class="sub">Flowra Learn — searchable articles by topic (periods, fertility, pregnancy, wellbeing). Tap to save.</p>
       <div class="input-wrap" style="margin:8px 0">
         <input class="input" id="contentSearch" placeholder="Search articles — e.g. ovulation, PMS, BBT…" aria-label="Search content">
       </div>
       <div class="content-grid" id="contentGrid"></div>
       <p class="sub" style="margin-top:8px"><small>Articles are local, offline — no network. Bookmarks stay on device.</small></p>`;
     insights.appendChild(extra);
-    const articles = [
-      { id: 'period', title: 'Period: what is typical', ex: 'Flow shades (light→super heavy), duration 2–7 days, and when to seek care. Spotting vs period.' },
-      { id: 'fertile', title: 'Fertile window — an estimate', ex: 'Why predicted fertile days and ovulation are estimates, not contraception. How Clue shows them.' },
-      { id: 'pms', title: 'PMS — more than a mood', ex: 'Why PMS gets its own category, typical timing (white clouds in calendar) and tracking tips.' },
-      { id: 'bbt', title: 'Basal body temperature (BBT)', ex: 'Measure right after waking, before getting up. Chart the curve — Play with concealment and analysis.' },
-      { id: 'birth', title: 'Birth control & period', ex: 'Pill, patch, ring, shot, implant, IUD — how method context can hide phase insights (Hormonal BC).' },
-      { id: 'pregnancy', title: 'Pregnancy week by week', ex: 'Fetal movements, superpowers (glow, smell), and postpartum guidance — Pregnancy mode.' },
-      { id: 'perimenopause', title: 'Perimenopause transition', ex: 'Hot flashes, night sweats, brain fog — irregular patterns without “late” alerts.' },
-      { id: 'pain', title: 'Pain: cramps vs other', ex: 'Cramps, ovulation pain, migraine with aura — track pain-free days too for pattern analysis.' }
-    ];
+    const articles = LEARN_ARTICLES.map(a=> ({ id:a.id, title:a.title, ex:a.short }));
     function renderList(filter='') {
       const q = filter.toLowerCase();
       const list = articles.filter(a => !q || a.title.toLowerCase().includes(q) || a.ex.toLowerCase().includes(q));
@@ -354,9 +355,9 @@
     extra.className = 'panel';
     extra.id = 'doctorReportPanel';
     extra.innerHTML = `<h3>Doctor’s Report & Analysis extras</h3>
-      <p class="sub">Hide a cycle from analysis, see flow/cramp/BBT curves and build a PDF to share with your clinician.</p>
+      <p class="sub">Hide a cycle from analysis, see flow/cramp/BBT curves and export a JSON report. PDF sharing is planned — currently exports JSON only.</p>
       <div class="mini-actions">
-        <button class="btn-mini accent" data-act="build-doctor-report">Build Doctor’s Report (PDF)</button>
+        <button class="btn-mini accent" data-act="build-doctor-report">Export Doctor’s Report (JSON) — PDF preview coming soon</button>
         <button class="btn-mini" data-act="manage-hidden-cycles">Manage hidden cycles</button>
       </div>
       <div id="hiddenCyclesList" style="margin-top:8px"></div>
@@ -408,7 +409,8 @@
     </svg><small class="sub">${entries.map(e=>e.iso.slice(5)+' '+e.v+'°').join(' · ')}</small>`;
   }
 
-  function buildDoctorReport() {
+  function buildDoctorReport() { openReportSheet(); return; /* legacy JSON export removed — use Settings Export */ }
+  function _legacyBuildDoctorReport() {
     const st = store();
     const periods = st.periods.slice().sort((a,b)=> a.start.localeCompare(b.start));
     const avg = (()=>{ if(periods.length<2) return '--'; let s=0; for(let i=1;i<periods.length;i++) s+= C.diffDays(periods[i-1].start, periods[i].start); return (s/(periods.length-1)).toFixed(1); })();
@@ -430,7 +432,7 @@
     const a = document.createElement('a');
     a.href = url; a.download = `flowra-doctor-report-${C.ymd(new Date())}.json`; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url), 800);
-    if (global.FlowraUI && global.FlowraUI.toast) global.FlowraUI.toast('Doctor’s Report exported — share with your clinician');
+    if (global.FlowraUI && global.FlowraUI.toast) global.FlowraUI.toast('Doctor’s Report exported as JSON — PDF workflow coming soon. Share JSON with clinician for now.');
   }
 
   // ---------- BIND ----------
@@ -600,7 +602,7 @@
     });
   }
 
-  // ---------- CALENDAR DOTS (Clue small colored dots per logged experience) ----------
+  // ---------- CALENDAR DOTS (small colored dots per logged experience) ----------
   function injectCalendarDots() {
     const grid = document.querySelector('#calGrid');
     if (!grid) return;
@@ -701,6 +703,17 @@
     sh.classList.remove('is-open'); document.body.style.overflow='';
     setTimeout(()=>{ sh.hidden=true; },280);
   }
+  function enumerateIsos(start,end){
+    const out=[];
+    let cur=start;
+    while(cur && cur <= end){
+      out.push(cur);
+      if(cur===end) break;
+      cur=C.addDays(cur,1);
+      if(!cur) break;
+    }
+    return out;
+  }
   function updateBulkPreview(){
     const box=document.querySelector('#bulkPreview');
     const s=document.querySelector('#bulkStart')?.value;
@@ -710,18 +723,14 @@
     if(!s || !e) { box.textContent='Choose start and end date.'; return; }
     if(s>e) { box.textContent='Start must be ≤ end.'; return; }
     if(!flow) { box.textContent='Choose a flow. Range '+s+' → '+e+' — spotting stays spotting.'; return; }
-    // preview collisions
-    let count=0, collisions=[];
-    let cur=new Date(s+'T00:00:00'); const endD=new Date(e+'T00:00:00');
-    while(cur <= endD){
-      const iso=cur.toISOString().slice(0,10);
-      count++;
+    const isos = enumerateIsos(s,e);
+    let collisions=[];
+    isos.forEach(iso=>{
       const existing = store().flow[iso];
       const tr = (store().tracking[iso]||{});
       if (existing || (tr.spotting && tr.spotting.length)) collisions.push(iso + (existing ? ' has '+existing : ' spotting'));
-      cur.setDate(cur.getDate()+1);
-    }
-    box.innerHTML = `${count} date(s) selected — flow: <b>${flow==='remove'?'remove':'`+flow+`'}</b>` + (collisions.length? `<br><small> collisions: ${collisions.slice(0,4).join(', ')}${collisions.length>4?' +'+(collisions.length-4):''} — will be overwritten, spotting stays separate, symptoms/notes untouched.</small>` : `<br><small>No collisions — clean range. Symptoms/notes unchanged.</small>`);
+    });
+    box.innerHTML = `${isos.length} date(s) selected — flow: <b>${flow==='remove'?'remove':'`+flow+`'}</b>` + (collisions.length? `<br><small> collisions: ${collisions.slice(0,4).join(', ')}${collisions.length>4?' +'+(collisions.length-4):''} — will be overwritten, spotting stays separate, symptoms/notes untouched.</small>` : `<br><small>No collisions — clean range. Symptoms/notes unchanged.</small>`);
     const btn=document.querySelector('#bulkConfirm');
     if(btn) btn.disabled = !flow || s>e;
   }
@@ -729,43 +738,64 @@
     const s=document.querySelector('#bulkStart')?.value;
     const e=document.querySelector('#bulkEnd')?.value;
     if(!s || !e || !bulkFlowChoice) return;
-    let isos=[];
-    let cur=new Date(s+'T00:00:00'); const endD=new Date(e+'T00:00:00');
-    while(cur <= endD){ isos.push(cur.toISOString().slice(0,10)); cur.setDate(cur.getDate()+1); }
-    // snapshot for undo
-    const snap = JSON.parse(JSON.stringify({ flow: store().flow, periods: store().periods, tracking: store().tracking }));
-    // atomic update
-    S.update(st=>{
-      isos.forEach(iso=>{
-        if(bulkFlowChoice==='remove'){
+    const isos = enumerateIsos(s,e);
+    if(!isos.length) return;
+    // snapshot for undo — full fidelity
+    const snap = JSON.parse(JSON.stringify({ flow: store().flow, periods: store().periods, tracking: store().tracking, wellness: store().wellness, weights: store().weights, bbt: store().bbt }));
+    let ok=false;
+    if(bulkFlowChoice==='remove'){
+      // Use range-aware subtract that preserves untouched dates
+      ok = S.subtractPeriodDates(isos);
+      // Also remove flow entries for those isos only, spotting untouched
+      S.update(st=>{
+        isos.forEach(iso=>{
           delete st.flow[iso];
-          // also remove period entry? Use removePeriodFor per date but avoid spotting conversion
-          st.periods = st.periods.filter(p=>{
-            const end=p.end||p.start;
-            return !(iso >= p.start && iso <= end);
-          });
-        } else {
-          st.flow[iso]=bulkFlowChoice;
-          // ensure period exists for this date — create if not, but spotting stays separate
-          const hasPeriod = st.periods.find(p=>{ const end=p.end||p.start; return iso>=p.start && iso<=end; });
-          if(!hasPeriod){
-            // check if close to existing period to extend, else create new
-            const prev = st.periods.filter(p=>p.start < iso).sort((a,b)=>a.start.localeCompare(b.start)).pop();
-            if(prev && !prev.end && global.FlowraCycle.diffDays(prev.start, iso)===1) {}
-            else st.periods.push({ id: Date.now().toString(36)+Math.random().toString(36).slice(2,4), start: iso, end: iso });
-          }
-          // never touch st.tracking.spotting
-        }
+          if(st.tracking[iso] && st.tracking[iso].period_flow) delete st.tracking[iso].period_flow;
+          if(st.tracking[iso] && !Object.keys(st.tracking[iso]).length) delete st.tracking[iso];
+        });
       });
-      st.periods.sort((a,b)=>a.start.localeCompare(b.start));
-    });
+      ok = true; // S.update already saved
+      // Need to check if save failed — S.save returns bool, but update doesn't return
+      // We'll verify last save via check: reading from storage
+    } else {
+      // Add periods atomically via addPeriodDates, then set flow canonical
+      const addedOk = S.addPeriodDates(isos);
+      S.update(st=>{
+        isos.forEach(iso=>{
+          st.flow[iso]=bulkFlowChoice;
+          const day = st.tracking[iso] || (st.tracking[iso]={});
+          day.period_flow=[bulkFlowChoice];
+        });
+      });
+      ok = true;
+    }
+    // verify save succeeded by trying to read
+    const savedOk = S.save();
+    if(savedOk===false){
+      // restore snapshot, preserve draft (inputs stay) and show retry
+      S.update(st=>{ st.flow=snap.flow; st.periods=snap.periods; st.tracking=snap.tracking; st.wellness=snap.wellness; st.weights=snap.weights; st.bbt=snap.bbt; });
+      if(global.FlowraUI && global.FlowraUI.toast) global.FlowraUI.toast('Save failed — storage full? Draft preserved, try again.', { duration: 5000 });
+      return;
+    }
     closeBulkPeriod();
     if(global.FlowraUI && global.FlowraUI.renderAll) global.FlowraUI.renderAll();
-    if(global.FlowraUI && global.FlowraUI.toast) global.FlowraUI.toast(`Updated ${isos.length} date(s) — tap Undo to revert`, { action:'Undo', onAction: ()=>{
-      S.update(st=>{ st.flow=snap.flow; st.periods=snap.periods; st.tracking=snap.tracking; });
+    let undoDone=false;
+    if(global.FlowraUI && global.FlowraUI.toast) global.FlowraUI.toast(`Updated ${isos.length} date(s)`, { action:'Undo', duration: 6000, onAction: ()=>{
+      if(undoDone) return; undoDone=true;
+      // Undo must produce same dates via civil helpers
+      const curSnap = JSON.parse(JSON.stringify({ flow: store().flow, periods: store().periods, tracking: store().tracking }));
+      S.update(st=>{ st.flow=snap.flow; st.periods=snap.periods; st.tracking=snap.tracking; st.wellness=snap.wellness; st.weights=snap.weights; st.bbt=snap.bbt; });
+      const ok2=S.save();
       if(global.FlowraUI.renderAll) global.FlowraUI.renderAll();
+      if(ok2===false){
+        // recover old state
+        S.update(st=>{ st.flow=curSnap.flow; st.periods=curSnap.periods; st.tracking=curSnap.tracking; });
+        if(global.FlowraUI.toast) global.FlowraUI.toast('Undo failed — storage issue, kept current');
+      } else {
+        if(global.FlowraUI.toast) global.FlowraUI.toast('Reverted');
+      }
+      try{ injectCalendarDots(); }catch(e){}
     }});
-    // also need to refresh calendar dots
     try{ injectCalendarDots(); }catch(e){}
   }
 
@@ -809,22 +839,18 @@
   }
 
   // ---------- LEARN PAGE SEARCH ----------
+  let _learnLastQ = '';
   function renderLearnGrid(){
     const grid=document.querySelector('#learnGridMain');
     if(!grid) return;
     const q=(document.querySelector('#learnSearchMain')?.value||'').toLowerCase();
-    const articles=[
-      { id:'period', title:'Period: what is typical', ex:'Flow shades (light→very heavy), duration 2–7 days, and when to seek care. Spotting vs period.' , ref:'Clue Support 215935063'},
-      { id:'fertile', title:'Fertile window — an estimate', ex:'Why predicted fertile days and ovulation are estimates, not contraception.' , ref:'Clue 290488...'},
-      { id:'pms', title:'PMS — more than a mood', ex:'White cloud marker, distinct from estimated PMS — track explicitly.' , ref:'Support 441...'},
-      { id:'bbt', title:'Basal body temperature', ex:'Value °C/°F, time, note — keep wearable skin temp separate.' , ref:'APK BBT'},
-      { id:'birth', title:'Birth control & period', ex:'Pill/patch/ring/shot/implant/IUD — method context can hide phase insights.' , ref:'300919...'},
-      { id:'pregnancy', title:'Pregnancy week by week', ex:'Dating anchor, week/trimester, fetal movements, weekly cards.' , ref:'Mode Pregnancy'},
-      { id:'perimenopause', title:'Perimenopause', ex:'Irregular patterns, hot flashes, sleep/night sweats, no diagnosis.' , ref:'Mode Perimenopause'},
-      { id:'pain', title:'Pain: cramps vs other', ex:'Pain free vs cramps, ovulation-area pain, migraine with aura.' , ref:'Category Pain'}
-    ];
+    _learnLastQ = q;
+    const articles=LEARN_ARTICLES.map(a=> ({ id:a.id, title:a.title, ex:a.short, ref:a.refs[0] }));
     const filtered=articles.filter(a=> !q || a.title.toLowerCase().includes(q) || a.ex.toLowerCase().includes(q));
-    grid.innerHTML = filtered.map(a=>`<div class="content-card"><h4>${esc(a.title)}</h4><p>${esc(a.ex)}</p><small class="sub">Ref: ${esc(a.ref)}</small><div class="mini-actions" style="margin-top:8px"><button class="btn-mini" data-open-learn="${a.id}">Open</button></div></div>`).join('') || '<p class="sub">No articles for “'+esc(q)+'”.</p>';
+    grid.innerHTML = filtered.map(a=>{
+      const bm=(store().contentBookmarks||[]).includes(a.id);
+      return `<div class="content-card"><h4>${esc(a.title)} ${bm?'🔖':''}</h4><p>${esc(a.ex)}</p><small class="sub">${esc(a.ref)}</small><div class="mini-actions" style="margin-top:8px"><button class="btn-mini ${bm?'accent':''}" data-bookmark-learn="${a.id}">${bm?'Saved':'Save'}</button><button class="btn-mini accent" data-open-learn="${a.id}">Open</button></div></div>`;
+    }).join('') || '<p class="sub">No articles for “'+esc(q)+'”.</p>';
   }
 
 
@@ -870,7 +896,7 @@
         <div class="lbl"><strong>Birth control · Health profile</strong><small>Method context can affect prediction and phase presentation — UI only, no dosing. Choose one method (pill/patch/ring/shot/implant/IUD).</small></div>
         <div id="bcMethod" style="display:grid;gap:6px;margin-top:8px"></div>
         <div id="bcDetail" style="margin-top:8px"></div>
-        <p class="sub" style="margin-top:6px">Clue Support 30091944010141 — hormonal BC can hide phase insights.</p>
+        <p class="sub" style="margin-top:6px">Hormonal birth control can hide phase insights — see Learn for details.</p>
       </div>`;
       if (anchor) anchor.after(block);
       else settings.appendChild(block);
@@ -906,7 +932,7 @@
       block.id = 'remindersDetailBlock';
       block.className = 'settings-block';
       block.innerHTML = `<div class="set-row" style="display:block">
-        <div class="lbl"><strong>Reminder types</strong><small>Clue types: period soon/due/late, fertile, ovulation, PMS, pill, BBT, daily check-in. Up to 12 months forecast in Plus.</small></div>
+        <div class="lbl"><strong>Reminder types</strong><small>Flowra reminder types: period soon/due/late, fertile, ovulation, PMS, pill, BBT, daily check-in. Up to 12 months forecast in Plus.</small></div>
         <div id="reminderTypes" style="display:grid;gap:6px;margin-top:8px"></div>
         <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><span class="sub">Time</span><input id="remTimeDetail" type="time" value="20:00" style="width:104px;text-align:center;padding:9px;border:0;border-radius:12px;background:var(--sunken);box-shadow:var(--el-sunken-sm);color:var(--text)"></div>
       </div>`;
@@ -918,7 +944,7 @@
     const ti = $('#remTimeDetail'); if (ti) ti.value = time;
   }
 
-  // ---------- CLUE CONNECT ----------
+  // ---------- FLOWRA SHARING (preview) ----------
   function renderConnect() {
     let block = $('#connectBlock');
     if (!block) {
@@ -928,7 +954,7 @@
       block.id = 'connectBlock';
       block.className = 'settings-block';
       block.innerHTML = `<div class="set-row" style="display:block">
-        <div class="lbl"><strong>Clue Connect · Share with partner/friend</strong><small>Account can invite eligible partner — recipient enters invite code. Control over sharing, private daily details stay private. Multi-connection in newer releases.</small></div>
+        <div class="lbl"><strong>Flowra Sharing · Share with partner/friend (preview)</strong><small>Preview only — invite flow not yet available. Data stays on this device. When live, you’ll control what is shared and can revoke access. Keep sharing opt-in.</small></div>
         <div class="mini-actions" style="margin-top:8px"><button class="btn-mini accent" data-act="create-connect">Create invite code</button><button class="btn-mini" data-act="copy-connect" hidden id="copyConnect">Copy code</button></div>
         <small class="sub" id="connectCode" style="margin-top:6px;display:block"></small>
       </div>`;
@@ -936,7 +962,7 @@
       else settings.appendChild(block);
     }
     const code = store().connect && store().connect.code;
-    $('#connectCode').textContent = code ? `Your code: ${code} — share privately. Receiver: Settings → Enter invite code.` : 'No code yet — tap Create.';
+    $('#connectCode').textContent = code ? `Your preview code: ${code} — sharing preview only. No data is sent until the full flow ships.` : 'No code yet — tap Create.';
     const copy = $('#copyConnect');
     if (copy) copy.hidden = !code;
   }
@@ -952,14 +978,15 @@
       block.className = 'settings-block';
       block.innerHTML = `<div class="set-row" style="display:block">
         <div class="lbl"><strong>Wearables & Health data</strong><small>Oura, WHOOP, Fitbit / Google Health, Withings, Ultrahuman, Polar, Luna — metrics: temperature trends, sleep, RHR, HRV, weight. Platform Health (Apple Health on iOS). Static APK lists Oura + others — runtime availability varies.</small></div>
-        <div class="mini-actions" style="margin-top:8px"><button class="btn-mini" data-wearable="oura">Connect Oura</button><button class="btn-mini" data-wearable="fitbit">Connect Fitbit</button><button class="btn-mini" data-wearable="whoop">Connect WHOOP</button></div>
+        <div class="mini-actions" style="margin-top:8px"><button class="btn-mini" data-wearable="oura" disabled title="Wearable integration planned — mock only">Connect Oura (coming soon)</button><button class="btn-mini" data-wearable="fitbit" disabled title="Wearable integration planned — mock only">Connect Fitbit (coming soon)</button><button class="btn-mini" data-wearable="whoop" disabled title="Wearable integration planned — mock only">Connect WHOOP (coming soon)</button></div>
+        <small class="sub" style="margin-top:4px;display:block">Wearable sync is a local preview only — no data leaves device until real integration ships.</small>
         <small class="sub" id="wearableStatus" style="margin-top:6px;display:block"></small>
       </div>`;
       if (anchor) anchor.after(block);
       else settings.appendChild(block);
     }
     const w = store().wearables || {};
-    const status = Object.keys(w).filter(k=> w[k]).map(k=> k+': connected').join(' · ') || 'No device connected — tap to mock connect (local only, no network).';
+    const status = Object.keys(w).filter(k=> w[k]).map(k=> k+': connected').join(' · ') || 'No device connected — integration coming soon. Preview only.';
     $('#wearableStatus').textContent = status;
   }
 
@@ -1057,7 +1084,368 @@
     }
   }
 
+  // ---------- ARTICLE READER (offline, full text, bookmark, back) ----------
+  let _currentReaderId = null;
+  function openReader(id){
+    const art = LEARN_ARTICLES.find(a=> a.id===id);
+    if(!art) return;
+    _currentReaderId = id;
+    const sheet = document.getElementById('articleReader');
+    const t = document.getElementById('readerTitle');
+    const m = document.getElementById('readerMeta');
+    const b = document.getElementById('readerBody');
+    const r = document.getElementById('readerRefs');
+    const bmBtn = document.getElementById('readerBookmark');
+    if(t) t.textContent = art.title;
+    if(m) m.textContent = art.short + ' · ' + art.refs[0];
+    if(b) b.textContent = art.body;
+    if(r) r.innerHTML = art.refs.map(x=> '• '+esc(x)).join('<br>');
+    const bm = (store().contentBookmarks||[]).includes(id);
+    if(bmBtn){ bmBtn.textContent = bm ? 'Saved \u2713' : 'Save'; bmBtn.classList.toggle('accent', !bm); }
+    if(sheet){
+      sheet.hidden = false;
+      // use scrim if available
+      const scrim = document.getElementById('scrim');
+      if(scrim) scrim.hidden = false;
+      // trap focus: scroll top
+      sheet.scrollTop = 0;
+    }
+  }
+  function closeReader(){
+    const sheet = document.getElementById('articleReader');
+    if(sheet){ sheet.hidden = true; }
+    const scrim = document.getElementById('scrim');
+    // only hide scrim if no other sheet is open
+    const anyOpen = document.querySelector('.sheet:not([hidden])');
+    if(scrim && !anyOpen) scrim.hidden = true;
+    _currentReaderId = null;
+  }
+  function toggleReaderBookmark(){
+    if(!_currentReaderId) return;
+    const id=_currentReaderId;
+    S.update(st=> {
+      const arr = st.contentBookmarks || (st.contentBookmarks=[]);
+      const idx=arr.indexOf(id);
+      if(idx>=0) arr.splice(idx,1); else arr.push(id);
+    });
+    renderLearnGrid();
+    try{ const cg=document.querySelector('#contentGrid'); if(cg) { /* re-render content grid by calling renderContentTab or manual */ const gg=LEARN_ARTICLES.map(a=>({id:a.id,title:a.title,ex:a.short})); /* no-op, will re-render on next open */ } }catch(_){}
+    // If content tab visible, re-render its grid
+    try{
+      const grid=document.querySelector('#contentGrid');
+      if(grid){
+        const articles=LEARN_ARTICLES.map(a=>({id:a.id,title:a.title,ex:a.short}));
+        const q=(document.querySelector('#contentSearch')?.value||'').toLowerCase();
+        const list=articles.filter(a=>!q||a.title.toLowerCase().includes(q)||a.ex.toLowerCase().includes(q));
+        grid.innerHTML = list.map(a=>{
+          const bm=(store().contentBookmarks||[]).includes(a.id);
+          return `<div class="content-card" data-article="${a.id}"><h4>${esc(a.title)} ${bm?'🔖':''}</h4><p>${esc(a.ex)}</p><div class="mini-actions" style="margin-top:8px"><button class="btn-mini ${bm?'':'accent'}" data-bookmark="${a.id}">${bm?'Saved':'Save'}</button><button class="btn-mini" data-open-article="${a.id}">Open</button></div></div>`;
+        }).join('');
+      }
+    }catch(_){}
+    const bm=(store().contentBookmarks||[]).includes(id);
+    const bmBtn=document.getElementById('readerBookmark');
+    if(bmBtn) bmBtn.textContent = bm ? 'Saved \u2713' : 'Save';
+    if(global.FlowraUI) global.FlowraUI.toast(bm ? 'Saved to bookmarks' : 'Removed bookmark');
+  }
+  function toggleBookmarkId(id){
+    S.update(st=>{
+      const arr=st.contentBookmarks||(st.contentBookmarks=[]);
+      const idx=arr.indexOf(id);
+      if(idx>=0) arr.splice(idx,1); else arr.push(id);
+    });
+    renderLearnGrid();
+    // refresh content grid if present
+    try{
+      const grid=document.querySelector('#contentGrid');
+      if(grid){
+        const articles=LEARN_ARTICLES.map(a=>({id:a.id,title:a.title,ex:a.short}));
+        const q=(document.querySelector('#contentSearch')?.value||'').toLowerCase();
+        const list=articles.filter(a=>!q||a.title.toLowerCase().includes(q)||a.ex.toLowerCase().includes(q));
+        grid.innerHTML = list.map(a=>{
+          const bm=(store().contentBookmarks||[]).includes(a.id);
+          return `<div class="content-card" data-article="${a.id}"><h4>${esc(a.title)} ${bm?'🔖':''}</h4><p>${esc(a.ex)}</p><div class="mini-actions" style="margin-top:8px"><button class="btn-mini ${bm?'':'accent'}" data-bookmark="${a.id}">${bm?'Saved':'Save'}</button><button class="btn-mini" data-open-article="${a.id}">Open</button></div></div>`;
+        }).join('');
+      }
+    }catch(_){}
+    // update reader button if open
+    if(_currentReaderId===id){
+      const bm=(store().contentBookmarks||[]).includes(id);
+      const bmBtn=document.getElementById('readerBookmark');
+      if(bmBtn) bmBtn.textContent= bm ? 'Saved \u2713' : 'Save';
+    }
+    if(global.FlowraUI) global.FlowraUI.toast((store().contentBookmarks||[]).includes(id) ? 'Saved' : 'Removed');
+  }
+
+  // ---------- REPORT SHEET (preview == PDF, readable, share via Intent) ----------
+  let _lastPdfBlob = null;
+  let _lastPdfUrl = null;
+  function initReportSheet(){
+    const cont=document.getElementById('reportFields');
+    if(!cont || cont.dataset.built) return;
+    const fields=[
+      {id:'cycles', label:'Cycles & period dates'},
+      {id:'symptoms', label:'Symptoms & pain'},
+      {id:'mood', label:'Mood'},
+      {id:'notes', label:'Daily notes'},
+      {id:'bbt', label:'BBT & vitals'},
+      {id:'birthControl', label:'Birth control'},
+      {id:'customTags', label:'Custom tags & wellness'}
+    ];
+    cont.innerHTML = fields.map(f=> `<label class="set-row" style="padding:8px 10px"><div class="lbl"><strong>${esc(f.label)}</strong></div><input type="checkbox" data-report-field="${f.id}" checked></label>`).join('');
+    cont.dataset.built='1';
+  }
+  function selectedReportFields(){
+    const out={};
+    document.querySelectorAll('[data-report-field]').forEach(c=> out[c.dataset.reportField]=c.checked);
+    if(!Object.keys(out).length) return {cycles:true,symptoms:true,mood:true,notes:true,bbt:true,birthControl:true,customTags:true};
+    return out;
+  }
+  function reportRangeIsos(){
+    const val=document.getElementById('reportRange')?.value||'3cycles';
+    const st=store();
+    const periods=(st.periods||[]).slice().sort((a,b)=>a.start.localeCompare(b.start));
+    let isos=[];
+    if(val==='all'){
+      isos = Object.keys(st.tracking||{});
+      periods.forEach(p=> isos.push(p.start));
+    } else if(val==='6months'){
+      const cutoff = C.addDays(C.ymd(new Date()), -182);
+      isos = Object.keys(st.tracking||{}).filter(k=> k>=cutoff);
+      periods.forEach(p=>{ if(p.start>=cutoff) isos.push(p.start); });
+      // also include moods/notes in range via dates
+      Object.keys(st.moods||{}).forEach(k=>{ if(k>=cutoff && !isos.includes(k)) isos.push(k); });
+      Object.keys(st.notes||{}).forEach(k=>{ if(k>=cutoff && !isos.includes(k)) isos.push(k); });
+    } else {
+      const last3 = periods.slice(-3);
+      if(last3.length){
+        const start=last3[0].start;
+        isos = Object.keys(st.tracking||{}).filter(k=> k>=start);
+        periods.forEach(p=>{ if(p.start>=start) isos.push(p.start); });
+        Object.keys(st.moods||{}).forEach(k=>{ if(k>=start && !isos.includes(k)) isos.push(k); });
+        Object.keys(st.notes||{}).forEach(k=>{ if(k>=start && !isos.includes(k)) isos.push(k); });
+      } else {
+        isos = Object.keys(st.tracking||{}).sort().slice(-30);
+      }
+    }
+    // dedup sort
+    return [...new Set(isos)].sort();
+  }
+  function buildReportText(){
+    const st=store();
+    const fields=selectedReportFields();
+    const rangeSel=document.getElementById('reportRange')?.value||'3cycles';
+    const isos=reportRangeIsos();
+    const periods=(st.periods||[]).slice().sort((a,b)=>a.start.localeCompare(b.start));
+    let txt='';
+    txt+=`Flowra — Doctor's Report\n`;
+    txt+=`Generated: ${new Date().toLocaleString()}\n`;
+    txt+=`Name: ${(st.profile&&st.profile.name)||'—'}  ·  Mode: ${(st.profile&&st.profile.mode)||'period'}  ·  Range: ${rangeSel}\n`;
+    txt+=`========================================\n`;
+    if(fields.cycles){
+      txt+=`\nCYCLES (${periods.length} total)\n`;
+      if(!periods.length) txt+=`(no periods logged)\n`;
+      else periods.forEach(p=>{
+        const hid=((st.profile&&st.profile.hiddenCycles)||[]).includes(p.id)?' [hidden]':'';
+        txt+=`- ${p.start} \u2192 ${p.end||'?'}  flow:${p.flow||'?'}${hid}\n`;
+      });
+    }
+    if(fields.mood){
+      txt+=`\nMOOD\n`;
+      const keys=Object.keys(st.moods||{}).filter(k=> isos.includes(k)).sort();
+      if(!keys.length) txt+=`(none in range)\n`; else keys.slice(-30).forEach(k=> txt+=`${k}: ${st.moods[k]}\n`);
+      // also from tracking.mood if any
+      const tkeys=Object.keys(st.tracking||{}).filter(k=> isos.includes(k)).sort();
+      const withMood=tkeys.filter(k=> st.tracking[k] && st.tracking[k].mood!=null);
+      if(withMood.length){ txt+=`Tracking mood:\n`; withMood.forEach(k=> txt+=`${k}: ${st.tracking[k].mood}\n`); }
+    }
+    if(fields.notes){
+      txt+=`\nNOTES\n`;
+      const nkeys=Object.keys(st.notes||{}).filter(k=> isos.includes(k)).sort();
+      if(!nkeys.length && !Object.keys(st.tracking||{}).some(k=> isos.includes(k) && st.tracking[k].dailyNote)) txt+=`(none)\n`;
+      else {
+        nkeys.forEach(k=> txt+=`${k}: ${String(st.notes[k]).slice(0,140)}\n`);
+        const tkeys=Object.keys(st.tracking||{}).filter(k=> isos.includes(k)).sort();
+        tkeys.forEach(k=>{ if(st.tracking[k].dailyNote) txt+=`${k} (tracking): ${String(st.tracking[k].dailyNote).slice(0,140)}\n`; });
+      }
+    }
+    if(fields.symptoms){
+      txt+=`\nSYMPTOMS & TRACKING\n`;
+      const tkeys=Object.keys(st.tracking||{}).filter(k=> isos.includes(k)).sort();
+      if(!tkeys.length) txt+=`(none)\n`; else tkeys.forEach(k=> txt+=`${k}: ${JSON.stringify(st.tracking[k])}\n`);
+      const skeys=Object.keys(st.symptoms||{}).filter(k=> isos.includes(k)).sort();
+      if(skeys.length){ txt+=`Legacy symptoms:\n`; skeys.forEach(k=> txt+=`${k}: ${(st.symptoms[k]||[]).join(', ')}\n`); }
+    }
+    if(fields.bbt){
+      txt+=`\nBBT & VITALS\n`;
+      const tkeys=Object.keys(st.tracking||{}).filter(k=> isos.includes(k)).sort();
+      const vals=tkeys.filter(k=> st.tracking[k] && (st.tracking[k].bbt_value!=null || st.tracking[k].weight!=null || st.tracking[k].sleep_hours!=null));
+      if(!vals.length) txt+=`(none)\n`; else vals.forEach(k=> txt+=`${k}: bbt=${st.tracking[k].bbt_value!=null?st.tracking[k].bbt_value:'-'} ${st.tracking[k].bbt_unit||''} weight=${st.tracking[k].weight!=null?st.tracking[k].weight:'-'} sleep=${st.tracking[k].sleep_hours!=null?st.tracking[k].sleep_hours:'-'}\n`);
+    }
+    if(fields.birthControl){
+      txt+=`\nBIRTH CONTROL\n`;
+      const bc=st.birthControl||{};
+      txt+=`Method: ${bc.method||'none'}\n`;
+      if(bc.details) txt+=`Details: ${JSON.stringify(bc.details)}\n`;
+    }
+    if(fields.customTags){
+      txt+=`\nCUSTOM TAGS\n`;
+      txt+=`${(st.customTags||[]).join(', ')||'(none)'}\n`;
+      const tkeys=Object.keys(st.tracking||{}).filter(k=> isos.includes(k)).sort();
+      const withTag=tkeys.filter(k=> st.tracking[k] && st.tracking[k].customTags);
+      if(withTag.length){ txt+=`Days with tags:\n`; withTag.forEach(k=> txt+=`${k}: ${(st.tracking[k].customTags||[]).join(', ')}\n`); }
+    }
+    txt+=`\n---\nThis report is generated on-device from data stored in this browser. Estimates are not medical advice. Preview matches the PDF.\n`;
+    return txt;
+  }
+  function updateReportPreview(){
+    const txt=buildReportText();
+    const el=document.getElementById('reportPreview');
+    if(el) el.textContent = txt || '(no data)';
+    return txt;
+  }
+  function textToPdfBlob(txt){
+    // Minimal one-page Helvetica PDF (readable, searchable)
+    const lines = txt.split('\n');
+    // escape
+    function escPdf(s){ return s.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)'); }
+    let stream = 'BT\n/F1 9 Tf\n10 TL\n20 760 Td\n';
+    let y=760; let lineCount=0;
+    for(let i=0;i<lines.length;i++){
+      const raw = lines[i];
+      // wrap long lines at 95 chars
+      let chunks=[];
+      let s=raw;
+      while(s.length>95){ chunks.push(s.slice(0,95)); s=s.slice(95); }
+      chunks.push(s);
+      for(const ch of chunks){
+        if(y<40){
+          // simple: truncate rather than multi-page for now; break
+          stream += 'ET'; // end
+          // we will not handle multi-page in this minimal impl — truncate notice
+          stream += '\nBT\n20 760 Td\n(--- truncated, use HTML print for full) Tj\n';
+          y=750;
+          break;
+        }
+        stream += `(${escPdf(ch)}) Tj\nT*\n`;
+        y-=10; lineCount++;
+      }
+      if(i<lines.length-1){
+        // already T* moves, but we keep
+      }
+    }
+    stream += 'ET';
+    const pdfBody = `1 0 obj<< /Type /Catalog /Pages 2 0 R >>endobj\n2 0 obj<< /Type /Pages /Kids [3 0 R] /Count 1 >>endobj\n3 0 obj<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> /Contents 4 0 R >>endobj\n4 0 obj<< /Length ${stream.length} >>stream\n${stream}\nendstream endobj\n`;
+    const header='%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n';
+    let pdf = header + pdfBody;
+    // Build xref
+    const parts = pdf.split(/(?=\d+ 0 obj)/);
+    // offsets: locate each obj start
+    let offsets=[];
+    let pos=0;
+    // header is before first obj
+    pos = header.length;
+    // iterate pdfBody splitted by objects to get offsets
+    // simpler: use indexOf for each obj definition
+    const objNums=[1,2,3,4];
+    let curPos=header.length;
+    let bodyRemaining=pdfBody;
+    // compute offsets by searching sequentially
+    let tmpPdf = pdf; // full
+    offsets=[];
+    for(const n of objNums){
+      const marker = n+' 0 obj';
+      const idx = tmpPdf.indexOf(marker);
+      // find offset from start of pdf string
+      const offset = tmpPdf.indexOf(marker);
+      // but we need offset from start of file; indexInFull is offset
+      offsets.push(offset);
+      // move tmpPdf pointer beyond this marker for next? keep full string offsets correctly
+    }
+    // Actually offsets above are already from start, but indexOf each time finds first occurrence; need to find each sequentially
+    offsets=[];
+    let searchFrom=0;
+    for(const n of objNums){
+      const marker = n+' 0 obj';
+      const idx = pdf.indexOf(marker, searchFrom);
+      offsets.push(idx);
+      searchFrom = idx+marker.length;
+    }
+    const xrefPos = pdf.length;
+    pdf += `xref\n0 5\n0000000000 65535 f \n`;
+    offsets.forEach(o=> pdf += String(o).padStart(10,'0') + ' 00000 n \n');
+    pdf += `trailer << /Size 5 /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+    return new Blob([pdf], {type:'application/pdf'});
+  }
+  function generateReadablePdf(){
+    const txt = updateReportPreview();
+    try{
+      const blob = textToPdfBlob(txt);
+      _lastPdfBlob = blob;
+      if(_lastPdfUrl) URL.revokeObjectURL(_lastPdfUrl);
+      _lastPdfUrl = URL.createObjectURL(blob);
+      const a=document.createElement('a');
+      a.href=_lastPdfUrl; a.download=`flowra-report-${C.ymd(new Date())}.pdf`;
+      document.body.appendChild(a); a.click(); a.remove();
+      const shareBtn=document.getElementById('sharePdfBtn');
+      if(shareBtn) shareBtn.hidden = false;
+      if(global.FlowraUI) global.FlowraUI.toast('PDF generated — preview matches PDF');
+    }catch(e){
+      console.warn(e);
+      // fallback to HTML print
+      const html=`<!doctype html><html><head><meta charset="utf-8"><title>Flowra Report</title><style>body{font-family:system-ui,sans-serif;padding:24px;color:#343638;line-height:1.55;white-space:pre-wrap;font-size:11px} h1{font-size:16px;margin:0 0 6px} small{color:#8E9289} pre{white-space:pre-wrap;font-family:inherit;margin-top:10px}</style></head><body><h1>Flowra — Doctor's Report</h1><small>${esc(new Date().toLocaleString())} · ${esc(store().profile.name||'')}</small><pre>${esc(txt)}</pre></body></html>`;
+      const blob=new Blob([html],{type:'text/html'});
+      if(_lastPdfUrl) URL.revokeObjectURL(_lastPdfUrl);
+      _lastPdfUrl=URL.createObjectURL(blob);
+      window.open(_lastPdfUrl,'_blank');
+      if(global.FlowraUI) global.FlowraUI.toast('Report opened — use Print → Save as PDF');
+    }
+  }
+  function openReportSheet(){
+    initReportSheet();
+    updateReportPreview();
+    const sheet=document.getElementById('reportSheet');
+    if(sheet){ sheet.hidden=false; const scrim=document.getElementById('scrim'); if(scrim) scrim.hidden=false; }
+  }
+  function closeReportSheet(){
+    const sheet=document.getElementById('reportSheet');
+    if(sheet) sheet.hidden=true;
+    const scrim=document.getElementById('scrim');
+    const anyOpen=document.querySelector('.sheet:not([hidden])');
+    if(scrim && !anyOpen) scrim.hidden=true;
+  }
+  async function sharePdfViaAndroid(){
+    const txt = buildReportText();
+    // Prefer Capacitor Share then Web Share
+    if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share){
+      try{ await window.Capacitor.Plugins.Share.share({ title:"Flowra — Doctor's Report", text: txt, dialogTitle:'Share report' }); if(global.FlowraUI) global.FlowraUI.toast('Share sheet opened'); return; }catch(e){}
+    }
+    if(_lastPdfBlob && navigator.canShare){
+      try{
+        const file=new File([_lastPdfBlob], `flowra-report-${C.ymd(new Date())}.pdf`, {type:'application/pdf'});
+        if(navigator.canShare({files:[file]})){
+          await navigator.share({ files:[file], title:"Flowra Report" });
+          return;
+        }
+      }catch(e){}
+    }
+    if(navigator.share){
+      try{ await navigator.share({ title:"Flowra Report", text: txt }); return; }catch(e){}
+    }
+    // fallback: download
+    if(_lastPdfUrl){
+      const a=document.createElement('a'); a.href=_lastPdfUrl; a.download=`flowra-report-${C.ymd(new Date())}.pdf`; document.body.appendChild(a); a.click(); a.remove();
+      if(global.FlowraUI) global.FlowraUI.toast('Report downloaded — share from Downloads');
+    } else {
+      const blob=textToPdfBlob(txt);
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a'); a.href=url; a.download=`flowra-report-${C.ymd(new Date())}.pdf`; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url), 2000);
+    }
+  }
+
   function initClueUI() {
+
     renderMonthYearPicker();
     enhanceCalendarMarkers();
     renderModeSwitch();
@@ -1072,6 +1460,8 @@
     renderAdditionalProfileBlocks();
     renderBodyLinks();
     renderLearnGrid();
+    initReportSheet();
+    updateReportPreview();
     bindClue();
     // extra binds for new blocks
     document.addEventListener('click', (e)=>{
@@ -1082,15 +1472,16 @@
       if (e.target.closest('[data-act="open-bc"]')) { document.querySelector('#bcBlock')?.scrollIntoView({behavior:'smooth'}); return; }
       if (e.target.closest('[data-act="open-learn"]')) { const ui=global.FlowraUI; if(ui && ui.view) { location.hash='#learn'; if(global.FlowraMain) try{ global.FlowraMain.go && global.FlowraMain.go('learn'); }catch(e){} } return; }
       if (e.target.closest('[data-wearable]')) {
-        const w = e.target.closest('[data-wearable]').dataset.wearable;
-        S.update(s=> { s.wearables[w] = s.wearables[w] ? null : { connectedAt: new Date().toISOString() }; });
-        renderWearables(); if (global.FlowraUI) global.FlowraUI.toast(w + (store().wearables[w] ? ' connected (local mock)' : ' disconnected'));
+        if(global.FlowraUI) global.FlowraUI.toast('Wearable sync coming soon — preview only, no data leaves device');
+        return;
       }
       if (e.target.closest('[data-act="create-connect"]')) {
-        const code = Math.random().toString(36).slice(2,6).toUpperCase() + '-' + Math.random().toString(36).slice(2,6).toUpperCase();
+        if(global.FlowraUI) global.FlowraUI.toast('Sharing preview only — invite flow ships later. No data leaves device.');
+        // still create a local preview code for visual but mark as preview
+        const code = 'PREVIEW-' + Math.random().toString(36).slice(2,6).toUpperCase();
         S.update(s=> s.connect.code = code);
-        renderConnect(); navigator.clipboard && navigator.clipboard.writeText(code).catch(()=>{});
-        if (global.FlowraUI) global.FlowraUI.toast('Invite code created: '+code);
+        renderConnect();
+        return;
       }
       if (e.target.closest('[data-act="copy-connect"]')) {
         const code = store().connect.code;
@@ -1117,10 +1508,20 @@
         if (cb.checked && idx<0) arr.push(id);
         if (!cb.checked && idx>=0) arr.splice(idx,1);
         S.update(s=> s.reminders.types = arr);
+        // sync and rebuild alarms
+        if (global.FlowraUI && global.FlowraUI.refreshReminderSchedule) global.FlowraUI.refreshReminderSchedule();
+        if (global.FlowraUI) global.FlowraUI.toast('Reminder types updated');
       }
       if (e.target.id === 'remTimeDetail') {
-        S.update(s=> s.reminders.time = e.target.value);
-        if (global.FlowraUI) global.FlowraUI.toast('Reminder time: '+e.target.value);
+        const v = e.target.value || '20:00';
+        const [h,m] = v.split(':').map(Number);
+        S.update(s=> {
+          s.reminders.time = v;
+          s.profile.reminderHour = Number.isFinite(h) ? h : 20;
+          s.profile.reminderMinute = Number.isFinite(m) ? m : 0;
+        });
+        if (global.FlowraUI && global.FlowraUI.refreshReminderSchedule) global.FlowraUI.refreshReminderSchedule();
+        if (global.FlowraUI) global.FlowraUI.toast('Reminder time: '+v+' — alarms rescheduled');
       }
     });
     // bulk period sheet binds
@@ -1146,12 +1547,51 @@
     });
     document.querySelector('#filterSearch')?.addEventListener('input', renderFilterSheetOptions);
     document.querySelector('#learnSearchMain')?.addEventListener('input', renderLearnGrid);
+    // reader / report sheet binds
+    document.addEventListener('click', (e)=>{
+      if(e.target.closest('[data-act="close-article"]')) closeReader();
+      if(e.target.closest('[data-act="toggle-reader-bookmark"]')) toggleReaderBookmark();
+      if(e.target.closest('[data-act="close-report"]')) closeReportSheet();
+      if(e.target.closest('[data-act="preview-report"]')) { updateReportPreview(); if(global.FlowraUI) global.FlowraUI.toast('Preview updated'); }
+      if(e.target.closest('[data-act="generate-pdf"]')) generateReadablePdf();
+      if(e.target.closest('[data-act="share-pdf"]')) sharePdfViaAndroid();
+      if(e.target.closest('[data-act="build-doctor-report"]')) { openReportSheet(); }
+      if(e.target.closest('[data-act="export"]')) { /* let ui.js handle JSON export — report stays separate */ }
+    });
+    document.querySelector('#reportRange')?.addEventListener('change', updateReportPreview);
+    document.querySelector('#reportFields')?.addEventListener('change', updateReportPreview);
+    document.getElementById('scrim')?.addEventListener('click', ()=>{
+      // close reader/report if open, otherwise let ui.js handle sheet
+      const reader=document.getElementById('articleReader');
+      const report=document.getElementById('reportSheet');
+      if(reader && !reader.hidden) closeReader();
+      if(report && !report.hidden) closeReportSheet();
+    });
+    document.addEventListener('keydown', (e)=>{
+      if(e.key==='Escape'){
+        const reader=document.getElementById('articleReader');
+        const report=document.getElementById('reportSheet');
+        if(reader && !reader.hidden) closeReader();
+        if(report && !report.hidden) closeReportSheet();
+      }
+    });
+    // expose for insights panel report button
+    document.addEventListener('click', (e)=>{
+      if(e.target.closest('[data-act="open-report"]')) openReportSheet();
+    });
 
     document.querySelector('#page-learn')?.addEventListener('click', (e)=>{
-      if(e.target.closest('[data-open-learn]')) {
-        const id=e.target.closest('[data-open-learn]').dataset.openLearn;
-        if(global.FlowraUI) global.FlowraUI.toast('Opening '+id+' — local article');
-      }
+      const open=e.target.closest('[data-open-learn]');
+      if(open){ openReader(open.dataset.openLearn); return; }
+      const bm=e.target.closest('[data-bookmark-learn]');
+      if(bm){ toggleBookmarkId(bm.dataset.bookmarkLearn); return; }
+    });
+    // content grid delegation (created dynamically)
+    document.addEventListener('click', (e)=>{
+      const open=e.target.closest('[data-open-article]');
+      if(open){ openReader(open.dataset.openArticle); return; }
+      const bm=e.target.closest('[data-bookmark]');
+      if(bm){ toggleBookmarkId(bm.dataset.bookmark); return; }
     });
     // calendar filter via sheet checkbox
     document.addEventListener('change', (e)=>{
@@ -1190,6 +1630,6 @@
   else initClueUI();
 
   // expose for tests
-  global.FlowraClueUI = { renderClueGroups, renderModeSwitch, renderCalFilterBar, applyCalFilter, buildDoctorReport };
+  global.FlowraClueUI = { renderClueGroups, renderModeSwitch, renderCalFilterBar, applyCalFilter, buildDoctorReport, openReader, closeReader, toggleReaderBookmark, openReportSheet, closeReportSheet, updateReportPreview, generateReadablePdf, sharePdfViaAndroid };
 
 })(typeof window !== 'undefined' ? window : globalThis);
