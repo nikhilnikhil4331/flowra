@@ -137,6 +137,36 @@
     { id: 'checkin', label: 'Daily check-in', hi: 'Roz ka log' }
   ];
 
+
+  // Enrich registry per spec: control type, sensitivity, help, mapping, ordering
+  const HELP = {
+    period_flow: 'Logged flow establishes period start; shades light→very heavy.',
+    spotting: 'Brown/red spotting separate from period — never auto-converted.',
+    bbt: 'Value °C/°F + time. Keep wearable skin temp separate.',
+    tests: 'Ovulation/pregnancy record is not a diagnosis.',
+    pain: 'Track pain free explicitly — distinct from missing data.',
+    feelings: '14 options, keep existing mood scale.',
+    energy: 'Energetic → exhausted scale.',
+    sex: 'Private by default — protected/unprotected, drive, orgasm etc.',
+    sleep_hours: 'Duration associated to selected date by documented rule.',
+    weight: 'Value kg/lb + date, provenance kept.',
+    dailyNote: 'Date-specific private free text, excluded from sharing by default.'
+  };
+  CATEGORIES.forEach((cat, idx)=>{
+    // control type
+    if (!cat.kind) cat.kind = cat.options ? 'multi' : 'number';
+    if (!cat.multiplicity) cat.multiplicity = cat.single ? 'single' : (cat.kind==='number' ? 'single' : 'multi');
+    if (!cat.control) cat.control = cat.kind==='number' ? 'amount' : (cat.kind==='multi' ? 'chips' : 'chips');
+    // sensitivity: intimate groups default to private
+    const sensitiveIds = ['sex','vulva','urine','tests','fetal','pregnancy_exp','superpowers','feelings'];
+    cat.sensitive = sensitiveIds.includes(cat.id);
+    cat.order = idx;
+    cat.help = HELP[cat.id] || cat.label + ' — help in Learn.';
+    cat.visibleModes = cat.modeOnly ? cat.modeOnly : ['period','tracking','conceive','pregnancy','perimenopause'];
+    cat.mapping = cat.id; // canonical ID
+    cat.pinned = ['period_flow','pain','feelings','energy','sleep_quality'].includes(cat.id);
+  });
+
   global.FlowraCategories = { GROUPS, CATEGORIES, MODE_DEFS, REMINDER_TYPES,
     byId: (id) => CATEGORIES.find(c => c.id === id),
     grouped: () => {

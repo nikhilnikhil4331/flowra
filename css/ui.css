@@ -3155,3 +3155,32 @@ body.has-sheet .buddy-whisper { opacity: 0; transform: translateY(6px) scale(.98
 .content-card { padding: 14px; border-radius: 16px; background: var(--raised); box-shadow: var(--el-raised-xs); }
 .content-card h4 { font-size: 14px; margin-bottom: 4px; }
 .content-card p { font-size: 12.5px; color: var(--text-2); line-height: 1.45; }
+
+/* Bulk period — red drop fast flow, atomic */
+#bulkPeriod .chip[data-bulk-flow="remove"] { background: rgba(201,59,66,.10); border-color: rgba(201,59,66,.18); }
+#bulkPeriod.is-open .sheet-body { animation: sheetUp 260ms var(--e-out); }
+/* Calendar month/year picker */
+.cal-month-picker { display:flex; gap:8px; align-items:center; }
+.cal-month-picker select {
+  height: 36px; padding: 0 10px; border-radius: 10px; border:0;
+  background: var(--sunken); box-shadow: var(--el-sunken-sm); color: var(--text); font-size:13px;
+}
+/* Marker dots — Clue spec */
+.cal-cell.is-ovulation::after {
+  content:""; position:absolute; top:6px; right:6px; width:7px; height:7px;
+  background: transparent; border: 1.5px solid #8AA8A0; transform: rotate(45deg);
+}
+.cal-cell.is-pms::before {
+  content:"☁"; position:absolute; top:2px; left:6px; font-size:7px; color:#D6D8E2;
+}
+.cal-cell.is-spotting { box-shadow: inset 0 0 0 2px rgba(155,92,255,.28); }
+.cal-cell.is-spotting .n { color: #7A3FF2; }
+/* Filter sheet */
+#calFilterSheet .chip.is-on { background: var(--hotpink-fill); color:#fff; }
+/* Learn page */
+#page-learn .content-grid { margin-top:12px; }
+/* Category help */
+.clue-cat-head .help {
+  width:22px; height:22px; display:grid; place-items:center; border-radius:50%;
+  background: var(--sunken); box-shadow: var(--el-sunken-sm); font-size:11px; color: var(--text-3); cursor:help;
+}

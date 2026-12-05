@@ -32,6 +32,7 @@
       goal: 'maintain',            // lose | maintain | gain
       targetKg: null,
       mode: 'period',              // Clue modes: period | tracking | conceive | pregnancy | perimenopause
+      modeEpisodes: [],            // [{mode, from:ISO, to:ISO|null}]
       enabledCategories: null,     // null = all visible; else array of ids user kept
       hiddenCycles: []             // ids of cycles hidden from analysis
     },
@@ -108,6 +109,7 @@
     out.customTags = Array.isArray(data.customTags) ? data.customTags : [];
     out.bbt = data.bbt || {};
     out.birthControl = data.birthControl || { method: null, details: {} };
+    if (!Array.isArray(out.profile.modeEpisodes)) out.profile.modeEpisodes = [];
     out.reminders = data.reminders || { enabled: false, time: '20:00', types: ['period_soon','period_due','period_late'] };
     out.connect = data.connect || { code: null, sharedWith: [] };
     out.wearables = data.wearables || { oura: null, health: null };
@@ -262,6 +264,15 @@
     if (!Object.keys(day).length) delete state.tracking[iso];
     if (categoryId === 'bbt' && value != null) state.bbt[iso] = Number(value);
     if (categoryId === 'bbt' && value == null) delete state.bbt[iso];
+    // canonical sync for overlapping fields: weight, sleep_hours
+    if (categoryId === 'weight_log' && value != null) { state.weights[iso] = Number(value); state.profile.weightKg = Number(value); }
+    if (categoryId === 'weight_log' && value == null) delete state.weights[iso];
+    if (categoryId === 'sleep_hours' && value != null) {
+      const w = state.wellness[iso] || (state.wellness[iso] = {});
+      w.sleep = Number(value);
+      if (!Object.keys(w).length) delete state.wellness[iso];
+    }
+    if (categoryId === 'sleep_hours' && value == null && state.wellness[iso]) { delete state.wellness[iso].sleep; if(!Object.keys(state.wellness[iso]).length) delete state.wellness[iso]; }
     save();
   }
   function setDailyNote(iso, text) {
@@ -300,6 +311,15 @@
   }
   function setEnabledCategories(ids) {
     state.profile.enabledCategories = ids && ids.length ? [...ids] : null;
+    save();
+  }
+  function pushModeEpisode(newMode) {
+    const now = C.ymd(new Date());
+    const eps = state.profile.modeEpisodes || (state.profile.modeEpisodes = []);
+    const last = eps[eps.length-1];
+    if (last && !last.to) last.to = now;
+    if (last && last.mode === newMode) return;
+    eps.push({ mode: newMode, from: now, to: null });
     save();
   }
   function toggleCycleHide(cycleId) {
@@ -512,7 +532,7 @@
     load, save, get, update, reset,
     applyTheme,
     setMood, setWeight, weightList, latestWeight, addMeal, removeMeal, setFlow, toggleSymptom, setNote,
-    setTracking, setTrackingNumber, setDailyNote, addCustomTag, toggleCustomTag, setBirthControl, visibleCategories, setEnabledCategories, toggleCycleHide,
+    setTracking, setTrackingNumber, setDailyNote, addCustomTag, toggleCustomTag, setBirthControl, visibleCategories, setEnabledCategories, toggleCycleHide, pushModeEpisode,
     startPeriod, endPeriod, removePeriodFor, periodAt,
     exportData, exportFile, importData, copyText, isNativeShell,
     createAccount, verifyAccount,

@@ -434,7 +434,7 @@
   /* ------------------------------------------------------------
      NAVIGATION
      ------------------------------------------------------------ */
-  const PAGES = ['home', 'body', 'calendar', 'insights', 'settings'];
+  const PAGES = ['home', 'body', 'calendar', 'insights', 'learn', 'settings'];
 
   /* ------------------------------------------------------------
      BACK BUTTON

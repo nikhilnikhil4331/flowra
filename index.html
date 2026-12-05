@@ -854,6 +854,20 @@
     </section>
   </section>
 
+  <section class="page" id="page-learn" aria-label="Learn">
+    <header class="home-head">
+      <div>
+        <p class="greet">Flowra Learn</p>
+        <h1 class="h1">Learn</h1>
+        <p class="sub" style="max-width:32ch">Source-reviewed, clinically appropriate articles — searchable by topic, linked to tracking and calendar context. Original Flowra copy only where reviewed.</p>
+      </div>
+      <button class="icon-btn-round" data-act="back-home" aria-label="Back"><svg width="22" height="22"><use href="#i-close"/></svg></button>
+    </header>
+    <div class="input-wrap" style="margin:12px 0"><svg class="input-ico" width="14" height="14"><use href="#i-sparkle"/></svg><input class="input" id="learnSearchMain" placeholder="Search Learn — e.g. ovulation, phase, BBT…" aria-label="Search Learn"></div>
+    <div class="content-grid" id="learnGridMain"></div>
+    <p class="sub" style="margin-top:8px"><small>All articles local, offline — references, dates and reviewer fields shown where available. If reviewed content is missing, a neutral feature description is shown, not generated health guidance.</small></p>
+  </section>
+
   <!-- ---------------- SETTINGS / PROFILE ---------------- -->
   <section class="page" id="page-settings" aria-label="Settings">
     <header class="home-head">
@@ -1322,6 +1336,61 @@
   </div>
 </section>
 
+<!-- ---------------- BULK PERIOD — multi-day flow (separate from spotting) ---------------- -->
+<section class="sheet" id="bulkPeriod" role="dialog" aria-modal="true" aria-labelledby="bulkPeriodTitle" hidden>
+  <div class="sheet-grab"><i></i></div>
+  <div class="sheet-head">
+    <div>
+      <h2 class="sheet-date" id="bulkPeriodTitle">Log period dates</h2>
+      <p class="sheet-sub">Select dates or range, choose flow or remove — spotting never becomes period automatically</p>
+    </div>
+    <button class="sheet-close" data-act="close-bulk-period" aria-label="Close"><svg width="17" height="17"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="sheet-body">
+    <div class="field-row">
+      <div class="field"><label for="bulkStart">Start date</label><input class="input" id="bulkStart" type="date"></div>
+      <div class="field"><label for="bulkEnd">End date</label><input class="input" id="bulkEnd" type="date"></div>
+    </div>
+    <p class="field-label">Flow for selected range <span class="tag-est">choose one</span></p>
+    <div class="chip-row" id="bulkFlowRow">
+      <button class="chip" data-bulk-flow="light">Light</button>
+      <button class="chip" data-bulk-flow="medium">Medium</button>
+      <button class="chip" data-bulk-flow="heavy">Heavy</button>
+      <button class="chip" data-bulk-flow="super_heavy">Very heavy</button>
+      <button class="chip" data-bulk-flow="remove" style="color:#C93B42">Remove</button>
+    </div>
+    <div id="bulkPreview" class="sub" style="margin-top:10px;padding:10px;border-radius:12px;background:var(--sunken);box-shadow:var(--el-sunken-sm);"></div>
+    <p class="sub" style="margin-top:8px">Atomic: confirm applies to all dates at once, shows changed dates and offers Undo. Supports older cycles, range split and cross-month/year. Symptoms/notes untouched.</p>
+  </div>
+  <div class="sheet-actions">
+    <button class="btn-quiet" data-act="close-bulk-period">Cancel</button>
+    <button class="btn-wide" data-act="confirm-bulk-period" id="bulkConfirm" disabled>Confirm</button>
+  </div>
+</section>
+
+<!-- ---------------- CALENDAR FILTER SHEET ---------------- -->
+<section class="sheet" id="calFilterSheet" role="dialog" aria-modal="true" aria-labelledby="filterTitle" hidden>
+  <div class="sheet-grab"><i></i></div>
+  <div class="sheet-head">
+    <div>
+      <h2 class="sheet-date" id="filterTitle">Filter calendar</h2>
+      <p class="sheet-sub">Up to 3 previously logged experiences + custom tags — labeled icons on matching dates</p>
+    </div>
+    <button class="sheet-close" data-act="close-filter" aria-label="Close"><svg width="17" height="17"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="sheet-body">
+    <div class="input-wrap" style="margin-bottom:8px"><svg class="input-ico" width="14" height="14"><use href="#i-sparkle"/></svg><input class="input" id="filterSearch" placeholder="Search experiences — e.g. cramps, BBT, pill…"></div>
+    <div id="filterOptions" class="clue-groups" style="max-height:320px;overflow:auto"></div>
+    <div id="filterSummary" class="sub" style="margin-top:10px;padding:8px;border-radius:12px;background:var(--sunken);"></div>
+    <p class="sub" id="filterNoResult" hidden>No matching dates — try fewer filters or Clear.</p>
+  </div>
+  <div class="sheet-actions">
+    <button class="btn-quiet" data-act="clear-filter">Clear Filter</button>
+    <button class="btn-wide" data-act="apply-filter">Show results</button>
+  </div>
+</section>
+
+<!-- ---------------- LEARN ROUTE — separate from Insights (searchable) ---------------- -->
 <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
 <script src="js/cycle.js"></script>
