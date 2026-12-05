@@ -354,9 +354,9 @@
     extra.className = 'panel';
     extra.id = 'doctorReportPanel';
     extra.innerHTML = `<h3>Doctor’s Report & Analysis extras</h3>
-      <p class="sub">Hide a cycle from analysis, see flow/cramp/BBT curves and build a PDF to share with your clinician.</p>
+      <p class="sub">Hide a cycle from analysis, see flow/cramp/BBT curves and export a JSON report. PDF sharing is planned — currently exports JSON only.</p>
       <div class="mini-actions">
-        <button class="btn-mini accent" data-act="build-doctor-report">Build Doctor’s Report (PDF)</button>
+        <button class="btn-mini accent" data-act="build-doctor-report">Export Doctor’s Report (JSON) — PDF preview coming soon</button>
         <button class="btn-mini" data-act="manage-hidden-cycles">Manage hidden cycles</button>
       </div>
       <div id="hiddenCyclesList" style="margin-top:8px"></div>
@@ -430,7 +430,7 @@
     const a = document.createElement('a');
     a.href = url; a.download = `flowra-doctor-report-${C.ymd(new Date())}.json`; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url), 800);
-    if (global.FlowraUI && global.FlowraUI.toast) global.FlowraUI.toast('Doctor’s Report exported — share with your clinician');
+    if (global.FlowraUI && global.FlowraUI.toast) global.FlowraUI.toast('Doctor’s Report exported as JSON — PDF workflow coming soon. Share JSON with clinician for now.');
   }
 
   // ---------- BIND ----------
@@ -701,6 +701,17 @@
     sh.classList.remove('is-open'); document.body.style.overflow='';
     setTimeout(()=>{ sh.hidden=true; },280);
   }
+  function enumerateIsos(start,end){
+    const out=[];
+    let cur=start;
+    while(cur && cur <= end){
+      out.push(cur);
+      if(cur===end) break;
+      cur=C.addDays(cur,1);
+      if(!cur) break;
+    }
+    return out;
+  }
   function updateBulkPreview(){
     const box=document.querySelector('#bulkPreview');
     const s=document.querySelector('#bulkStart')?.value;
@@ -710,18 +721,14 @@
     if(!s || !e) { box.textContent='Choose start and end date.'; return; }
     if(s>e) { box.textContent='Start must be ≤ end.'; return; }
     if(!flow) { box.textContent='Choose a flow. Range '+s+' → '+e+' — spotting stays spotting.'; return; }
-    // preview collisions
-    let count=0, collisions=[];
-    let cur=new Date(s+'T00:00:00'); const endD=new Date(e+'T00:00:00');
-    while(cur <= endD){
-      const iso=cur.toISOString().slice(0,10);
-      count++;
+    const isos = enumerateIsos(s,e);
+    let collisions=[];
+    isos.forEach(iso=>{
       const existing = store().flow[iso];
       const tr = (store().tracking[iso]||{});
       if (existing || (tr.spotting && tr.spotting.length)) collisions.push(iso + (existing ? ' has '+existing : ' spotting'));
-      cur.setDate(cur.getDate()+1);
-    }
-    box.innerHTML = `${count} date(s) selected — flow: <b>${flow==='remove'?'remove':'`+flow+`'}</b>` + (collisions.length? `<br><small> collisions: ${collisions.slice(0,4).join(', ')}${collisions.length>4?' +'+(collisions.length-4):''} — will be overwritten, spotting stays separate, symptoms/notes untouched.</small>` : `<br><small>No collisions — clean range. Symptoms/notes unchanged.</small>`);
+    });
+    box.innerHTML = `${isos.length} date(s) selected — flow: <b>${flow==='remove'?'remove':'`+flow+`'}</b>` + (collisions.length? `<br><small> collisions: ${collisions.slice(0,4).join(', ')}${collisions.length>4?' +'+(collisions.length-4):''} — will be overwritten, spotting stays separate, symptoms/notes untouched.</small>` : `<br><small>No collisions — clean range. Symptoms/notes unchanged.</small>`);
     const btn=document.querySelector('#bulkConfirm');
     if(btn) btn.disabled = !flow || s>e;
   }
@@ -729,43 +736,64 @@
     const s=document.querySelector('#bulkStart')?.value;
     const e=document.querySelector('#bulkEnd')?.value;
     if(!s || !e || !bulkFlowChoice) return;
-    let isos=[];
-    let cur=new Date(s+'T00:00:00'); const endD=new Date(e+'T00:00:00');
-    while(cur <= endD){ isos.push(cur.toISOString().slice(0,10)); cur.setDate(cur.getDate()+1); }
-    // snapshot for undo
-    const snap = JSON.parse(JSON.stringify({ flow: store().flow, periods: store().periods, tracking: store().tracking }));
-    // atomic update
-    S.update(st=>{
-      isos.forEach(iso=>{
-        if(bulkFlowChoice==='remove'){
+    const isos = enumerateIsos(s,e);
+    if(!isos.length) return;
+    // snapshot for undo — full fidelity
+    const snap = JSON.parse(JSON.stringify({ flow: store().flow, periods: store().periods, tracking: store().tracking, wellness: store().wellness, weights: store().weights, bbt: store().bbt }));
+    let ok=false;
+    if(bulkFlowChoice==='remove'){
+      // Use range-aware subtract that preserves untouched dates
+      ok = S.subtractPeriodDates(isos);
+      // Also remove flow entries for those isos only, spotting untouched
+      S.update(st=>{
+        isos.forEach(iso=>{
           delete st.flow[iso];
-          // also remove period entry? Use removePeriodFor per date but avoid spotting conversion
-          st.periods = st.periods.filter(p=>{
-            const end=p.end||p.start;
-            return !(iso >= p.start && iso <= end);
-          });
-        } else {
-          st.flow[iso]=bulkFlowChoice;
-          // ensure period exists for this date — create if not, but spotting stays separate
-          const hasPeriod = st.periods.find(p=>{ const end=p.end||p.start; return iso>=p.start && iso<=end; });
-          if(!hasPeriod){
-            // check if close to existing period to extend, else create new
-            const prev = st.periods.filter(p=>p.start < iso).sort((a,b)=>a.start.localeCompare(b.start)).pop();
-            if(prev && !prev.end && global.FlowraCycle.diffDays(prev.start, iso)===1) {}
-            else st.periods.push({ id: Date.now().toString(36)+Math.random().toString(36).slice(2,4), start: iso, end: iso });
-          }
-          // never touch st.tracking.spotting
-        }
+          if(st.tracking[iso] && st.tracking[iso].period_flow) delete st.tracking[iso].period_flow;
+          if(st.tracking[iso] && !Object.keys(st.tracking[iso]).length) delete st.tracking[iso];
+        });
       });
-      st.periods.sort((a,b)=>a.start.localeCompare(b.start));
-    });
+      ok = true; // S.update already saved
+      // Need to check if save failed — S.save returns bool, but update doesn't return
+      // We'll verify last save via check: reading from storage
+    } else {
+      // Add periods atomically via addPeriodDates, then set flow canonical
+      const addedOk = S.addPeriodDates(isos);
+      S.update(st=>{
+        isos.forEach(iso=>{
+          st.flow[iso]=bulkFlowChoice;
+          const day = st.tracking[iso] || (st.tracking[iso]={});
+          day.period_flow=[bulkFlowChoice];
+        });
+      });
+      ok = true;
+    }
+    // verify save succeeded by trying to read
+    const savedOk = S.save();
+    if(savedOk===false){
+      // restore snapshot, preserve draft (inputs stay) and show retry
+      S.update(st=>{ st.flow=snap.flow; st.periods=snap.periods; st.tracking=snap.tracking; st.wellness=snap.wellness; st.weights=snap.weights; st.bbt=snap.bbt; });
+      if(global.FlowraUI && global.FlowraUI.toast) global.FlowraUI.toast('Save failed — storage full? Draft preserved, try again.', { duration: 5000 });
+      return;
+    }
     closeBulkPeriod();
     if(global.FlowraUI && global.FlowraUI.renderAll) global.FlowraUI.renderAll();
-    if(global.FlowraUI && global.FlowraUI.toast) global.FlowraUI.toast(`Updated ${isos.length} date(s) — tap Undo to revert`, { action:'Undo', onAction: ()=>{
-      S.update(st=>{ st.flow=snap.flow; st.periods=snap.periods; st.tracking=snap.tracking; });
+    let undoDone=false;
+    if(global.FlowraUI && global.FlowraUI.toast) global.FlowraUI.toast(`Updated ${isos.length} date(s)`, { action:'Undo', duration: 6000, onAction: ()=>{
+      if(undoDone) return; undoDone=true;
+      // Undo must produce same dates via civil helpers
+      const curSnap = JSON.parse(JSON.stringify({ flow: store().flow, periods: store().periods, tracking: store().tracking }));
+      S.update(st=>{ st.flow=snap.flow; st.periods=snap.periods; st.tracking=snap.tracking; st.wellness=snap.wellness; st.weights=snap.weights; st.bbt=snap.bbt; });
+      const ok2=S.save();
       if(global.FlowraUI.renderAll) global.FlowraUI.renderAll();
+      if(ok2===false){
+        // recover old state
+        S.update(st=>{ st.flow=curSnap.flow; st.periods=curSnap.periods; st.tracking=curSnap.tracking; });
+        if(global.FlowraUI.toast) global.FlowraUI.toast('Undo failed — storage issue, kept current');
+      } else {
+        if(global.FlowraUI.toast) global.FlowraUI.toast('Reverted');
+      }
+      try{ injectCalendarDots(); }catch(e){}
     }});
-    // also need to refresh calendar dots
     try{ injectCalendarDots(); }catch(e){}
   }
 
@@ -952,7 +980,8 @@
       block.className = 'settings-block';
       block.innerHTML = `<div class="set-row" style="display:block">
         <div class="lbl"><strong>Wearables & Health data</strong><small>Oura, WHOOP, Fitbit / Google Health, Withings, Ultrahuman, Polar, Luna — metrics: temperature trends, sleep, RHR, HRV, weight. Platform Health (Apple Health on iOS). Static APK lists Oura + others — runtime availability varies.</small></div>
-        <div class="mini-actions" style="margin-top:8px"><button class="btn-mini" data-wearable="oura">Connect Oura</button><button class="btn-mini" data-wearable="fitbit">Connect Fitbit</button><button class="btn-mini" data-wearable="whoop">Connect WHOOP</button></div>
+        <div class="mini-actions" style="margin-top:8px"><button class="btn-mini" data-wearable="oura" disabled title="Wearable integration planned — mock only">Connect Oura (coming soon)</button><button class="btn-mini" data-wearable="fitbit" disabled title="Wearable integration planned — mock only">Connect Fitbit (coming soon)</button><button class="btn-mini" data-wearable="whoop" disabled title="Wearable integration planned — mock only">Connect WHOOP (coming soon)</button></div>
+        <small class="sub" style="margin-top:4px;display:block">Wearable sync is a local preview only — no data leaves device until real integration ships.</small>
         <small class="sub" id="wearableStatus" style="margin-top:6px;display:block"></small>
       </div>`;
       if (anchor) anchor.after(block);

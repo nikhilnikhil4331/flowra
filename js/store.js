@@ -104,6 +104,31 @@
     out.notes = data.notes || {};
     out.wellness = data.wellness || {};
     out.weights = data.weights || {};
+    // canonical sync: if tracking has weight_log but weights missing, backfill
+    Object.keys(out.tracking||{}).forEach(iso=>{
+      const wl = out.tracking[iso] && out.tracking[iso].weight_log;
+      if(wl!=null && out.weights[iso]==null) out.weights[iso]=Number(wl);
+      const sh = out.tracking[iso] && out.tracking[iso].sleep_hours;
+      if(sh!=null){
+        const w = out.wellness[iso] || (out.wellness[iso]={});
+        if(w.sleep==null) w.sleep=Number(sh);
+      }
+      const note = out.tracking[iso] && out.tracking[iso].dailyNote;
+      if(note && !out.notes[iso]) out.notes[iso]=String(note).slice(0,500);
+      const flowArr = out.tracking[iso] && out.tracking[iso].period_flow;
+      if(flowArr && flowArr[0] && !out.flow[iso]) out.flow[iso]=flowArr[0];
+    });
+    // alias weights -> tracking if missing
+    Object.keys(out.weights||{}).forEach(iso=>{
+      if(!out.tracking[iso]) out.tracking[iso]={};
+      if(out.tracking[iso].weight_log==null) out.tracking[iso].weight_log = out.weights[iso];
+    });
+    Object.keys(out.wellness||{}).forEach(iso=>{
+      if(out.wellness[iso] && out.wellness[iso].sleep!=null){
+        if(!out.tracking[iso]) out.tracking[iso]={};
+        if(out.tracking[iso].sleep_hours==null) out.tracking[iso].sleep_hours = out.wellness[iso].sleep;
+      }
+    });
     out.meals = data.meals || {};
     out.tracking = data.tracking || {};
     out.customTags = Array.isArray(data.customTags) ? data.customTags : [];
@@ -155,8 +180,8 @@
   const get = () => state;
   function update(fn) {
     fn(state);
-    save();
-    return state;
+    const ok = save();
+    return ok === false ? false : state;
   }
 
   function reset() {
@@ -183,13 +208,22 @@
   function setMood(iso, value) {
     if (value == null) delete state.moods[iso];
     else state.moods[iso] = value;
-    save();
+    const ok=save();
+    return ok;
   }
 
   function setFlow(iso, value) {
-    if (value == null) delete state.flow[iso];
-    else state.flow[iso] = value;
-    save();
+    if (value == null) {
+      delete state.flow[iso];
+      if(state.tracking[iso] && state.tracking[iso].period_flow) delete state.tracking[iso].period_flow;
+      if(state.tracking[iso] && !Object.keys(state.tracking[iso]).length) delete state.tracking[iso];
+    } else {
+      state.flow[iso] = value;
+      const day = state.tracking[iso] || (state.tracking[iso]={});
+      day.period_flow = [value];
+    }
+    const ok=save();
+    return ok;
   }
 
   function toggleSymptom(iso, symptom) {
@@ -201,10 +235,17 @@
   }
 
   function setNote(iso, text) {
-    const clean = (text || '').trim();
-    if (clean) state.notes[iso] = clean.slice(0, 500);
-    else delete state.notes[iso];
-    save();
+    const clean = (text || '').trim().slice(0, 500);
+    if (clean) {
+      state.notes[iso] = clean;
+      const day = state.tracking[iso] || (state.tracking[iso]={});
+      day.dailyNote = clean;
+    } else {
+      delete state.notes[iso];
+      if(state.tracking[iso]) { delete state.tracking[iso].dailyNote; if(!Object.keys(state.tracking[iso]).length) delete state.tracking[iso]; }
+    }
+    const ok=save();
+    return ok;
   }
 
   function startPeriod(iso) {
@@ -229,14 +270,82 @@
     return open;
   }
 
-  function removePeriodFor(iso) {
-    const before = state.periods.length;
-    state.periods = state.periods.filter((p) => {
-      const end = p.end || p.start;
-      return !(iso >= p.start && iso <= end);
+  function subtractPeriodDates(isos) {
+    if(!isos || !isos.length) return false;
+    const set = new Set(isos);
+    const rebuilt=[];
+    let changed=false;
+    state.periods.forEach(p=>{
+      const s=p.start, e=p.end||p.start;
+      let cur=s;
+      let runStart=null;
+      while(cur && cur <= e){
+        if(!set.has(cur)){
+          if(runStart===null) runStart=cur;
+        } else {
+          if(runStart!==null){
+            rebuilt.push({ id: runStart===s ? p.id : uid(), start: runStart, end: C.addDays(cur,-1) });
+            runStart=null;
+            changed=true;
+          } else {
+            changed=true;
+          }
+        }
+        if(cur===e) break;
+        cur=C.addDays(cur,1);
+        if(!cur) break;
+      }
+      if(runStart!==null){
+        rebuilt.push({ id: runStart===s ? p.id : uid(), start: runStart, end: e });
+      } else {
+        // if whole range removed, changed already
+        if(set.has(s) || set.has(e)) changed=true;
+      }
     });
-    if (state.periods.length !== before) save();
-    return before !== state.periods.length;
+    if(!changed && rebuilt.length===state.periods.length) return false;
+    // merge adjacent
+    rebuilt.sort((a,b)=>a.start.localeCompare(b.start));
+    const merged=[];
+    rebuilt.forEach(p=>{
+      const last=merged[merged.length-1];
+      if(last && C.addDays(last.end,1)===p.start){
+        last.end=p.end;
+      } else merged.push({ ...p });
+    });
+    state.periods=merged;
+    const ok=save();
+    return ok;
+  }
+
+  function removePeriodFor(iso) {
+    return subtractPeriodDates([iso]);
+  }
+
+  function addPeriodDates(isos) {
+    if(!isos || !isos.length) return false;
+    const existingSet=new Set();
+    state.periods.forEach(p=>{
+      let cur=p.start, end=p.end||p.start;
+      while(cur && cur <= end){
+        existingSet.add(cur);
+        if(cur===end) break;
+        cur=C.addDays(cur,1);
+      }
+    });
+    const toAdd=[...new Set(isos)].filter(iso=>!existingSet.has(iso));
+    if(!toAdd.length) return false;
+    toAdd.forEach(iso=> state.periods.push({ id: uid(), start: iso, end: iso }));
+    state.periods.sort((a,b)=>a.start.localeCompare(b.start));
+    const merged=[];
+    state.periods.forEach(p=>{
+      const last=merged[merged.length-1];
+      if(last && C.addDays(last.end,1)===p.start){
+        last.end=p.end;
+      } else merged.push({ ...p });
+    });
+    state.periods=merged;
+    const ok=save();
+    return ok;
   }
 
   function periodAt(iso, avgPeriod) {
@@ -249,14 +358,37 @@
 
   /* ---------------- clue-complete tracking ---------------- */
   function setTracking(iso, categoryId, optionKey) {
+    const cat = global.FlowraCategories && global.FlowraCategories.byId(categoryId);
+    const single = cat && (cat.single || cat.kind === 'number' || categoryId === 'period_flow' || categoryId === 'spotting');
+    // period_flow is canonical single-select: enforce
+    if (categoryId === 'period_flow') {
+      const day = state.tracking[iso] || (state.tracking[iso] = {});
+      // toggle off if same
+      if (day[categoryId] && day[categoryId][0] === optionKey) {
+        delete day[categoryId];
+        delete state.flow[iso];
+      } else {
+        day[categoryId] = [optionKey];
+        state.flow[iso] = optionKey;
+      }
+      if (!Object.keys(day).length) delete state.tracking[iso];
+      const ok = save();
+      return { value: state.flow[iso] || null, ok };
+    }
     const day = state.tracking[iso] || (state.tracking[iso] = {});
     const arr = day[categoryId] || (day[categoryId] = []);
-    const idx = arr.indexOf(optionKey);
-    if (idx >= 0) arr.splice(idx,1); else arr.push(optionKey);
-    if (!arr.length) delete day[categoryId];
+    if (single) {
+      if (arr[0] === optionKey) { delete day[categoryId]; }
+      else { day[categoryId] = [optionKey]; }
+    } else {
+      const idx = arr.indexOf(optionKey);
+      if (idx >= 0) arr.splice(idx,1); else arr.push(optionKey);
+      if (!arr.length) delete day[categoryId];
+    }
     if (!Object.keys(day).length) delete state.tracking[iso];
-    save();
-    return day[categoryId] || [];
+    // keep legacy mirrors for non-period_flow? keep flow sync already done
+    const ok = save();
+    return { value: day[categoryId] || [], ok };
   }
   function setTrackingNumber(iso, categoryId, value) {
     const day = state.tracking[iso] || (state.tracking[iso] = {});
@@ -278,10 +410,11 @@
   function setDailyNote(iso, text) {
     const clean=(text||'').trim().slice(0,1000);
     const day = state.tracking[iso] || (state.tracking[iso] = {});
-    if (clean) day.dailyNote = clean; else delete day.dailyNote;
+    if (clean) { day.dailyNote = clean; state.notes[iso]=clean.slice(0,500); }
+    else { delete day.dailyNote; delete state.notes[iso]; }
     if (!Object.keys(day).length) delete state.tracking[iso];
-    setNote(iso, clean);
-    save();
+    const ok=save();
+    return ok;
   }
   function addCustomTag(tag) {
     const clean=String(tag||'').trim().slice(0,24);
@@ -333,14 +466,26 @@
   function exportData() {
     return {
       app: 'Flowra',
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       profile: state.profile,
       periods: state.periods,
       moods: state.moods,
       flow: state.flow,
       symptoms: state.symptoms,
-      notes: state.notes
+      notes: state.notes,
+      wellness: state.wellness,
+      weights: state.weights,
+      meals: state.meals,
+      tracking: state.tracking,
+      customTags: state.customTags,
+      bbt: state.bbt,
+      birthControl: state.birthControl,
+      reminders: state.reminders,
+      connect: state.connect,
+      wearables: state.wearables,
+      contentBookmarks: state.contentBookmarks,
+      meta: state.meta
     };
   }
 
@@ -408,20 +553,99 @@
     return 'download';
   }
 
-  function importData(json) {
+  function previewImport(json) {
     if (!json || typeof json !== 'object') throw new Error('Invalid file');
     if (!Array.isArray(json.periods)) throw new Error('No period records found');
-    state = merge(defaults(), {
-      profile: json.profile,
-      periods: json.periods,
-      moods: json.moods,
-      flow: json.flow,
-      symptoms: json.symptoms,
-      notes: json.notes,
-      meta: { ...state.meta }
-    });
-    save();
-    return state;
+    const incoming = json;
+    const current = state;
+    const counts = {
+      periods: (incoming.periods||[]).length,
+      moods: Object.keys(incoming.moods||{}).length,
+      flow: Object.keys(incoming.flow||{}).length,
+      symptoms: Object.keys(incoming.symptoms||{}).length,
+      notes: Object.keys(incoming.notes||{}).length,
+      wellness: Object.keys(incoming.wellness||{}).length,
+      weights: Object.keys(incoming.weights||{}).length,
+      meals: Object.keys(incoming.meals||{}).length,
+      tracking: Object.keys(incoming.tracking||{}).length,
+      bbt: Object.keys(incoming.bbt||{}).length
+    };
+    const currentCounts = {
+      periods: (current.periods||[]).length,
+      tracking: Object.keys(current.tracking||{}).length
+    };
+    const conflicts = [];
+    // detect overlapping period ids
+    const curIds=new Set((current.periods||[]).map(p=>p.id));
+    (incoming.periods||[]).forEach(p=>{ if(curIds.has(p.id)) conflicts.push('period id '+p.id); });
+    return { counts, currentCounts, conflicts, version: incoming.version||2 };
+  }
+
+  function importData(json, opts) {
+    const mode = (opts && opts.mode) || 'replace'; // 'merge' or 'replace'
+    if (!json || typeof json !== 'object') throw new Error('Invalid file');
+    if (!Array.isArray(json.periods)) throw new Error('No period records found');
+    // Validate required fields types
+    const validate = previewImport(json);
+    // Snapshot current for rollback
+    const snapshot = JSON.parse(JSON.stringify(state));
+    let next;
+    if (mode === 'merge') {
+      // merge: union for tracking etc, periods dedup by start
+      next = merge(defaults(), {
+        profile: json.profile || snapshot.profile,
+        periods: [...snapshot.periods, ...(json.periods||[])].reduce((acc,p)=>{
+          if(!acc.find(x=>x.start===p.start)) acc.push(p);
+          return acc;
+        }, []),
+        moods: { ...snapshot.moods, ...(json.moods||{}) },
+        flow: { ...snapshot.flow, ...(json.flow||{}) },
+        symptoms: { ...snapshot.symptoms, ...(json.symptoms||{}) },
+        notes: { ...snapshot.notes, ...(json.notes||{}) },
+        wellness: { ...snapshot.wellness, ...(json.wellness||{}) },
+        weights: { ...snapshot.weights, ...(json.weights||{}) },
+        meals: { ...snapshot.meals, ...(json.meals||{}) },
+        tracking: { ...snapshot.tracking, ...(json.tracking||{}) },
+        customTags: [...new Set([...(snapshot.customTags||[]), ...(json.customTags||[])])],
+        bbt: { ...snapshot.bbt, ...(json.bbt||{}) },
+        birthControl: json.birthControl || snapshot.birthControl,
+        reminders: json.reminders || snapshot.reminders,
+        connect: json.connect || snapshot.connect,
+        wearables: json.wearables || snapshot.wearables,
+        contentBookmarks: json.contentBookmarks || snapshot.contentBookmarks,
+        meta: { ...snapshot.meta, ...json.meta }
+      });
+    } else {
+      next = merge(defaults(), {
+        profile: json.profile || snapshot.profile,
+        periods: json.periods,
+        moods: json.moods,
+        flow: json.flow,
+        symptoms: json.symptoms,
+        notes: json.notes,
+        wellness: json.wellness,
+        weights: json.weights,
+        meals: json.meals,
+        tracking: json.tracking,
+        customTags: json.customTags,
+        bbt: json.bbt,
+        birthControl: json.birthControl,
+        reminders: json.reminders,
+        connect: json.connect,
+        wearables: json.wearables,
+        contentBookmarks: json.contentBookmarks,
+        meta: { ...snapshot.meta, ...json.meta }
+      });
+    }
+    // Try to write atomically
+    const prev = state;
+    state = next;
+    const ok = save();
+    if (!ok) {
+      state = prev; // rollback to snapshot in memory
+      throw new Error('Storage write failed — restore not applied, draft preserved');
+    }
+    return { state, preview: validate };
   }
 
   /* ---------------- local account ---------------- */
@@ -492,8 +716,11 @@
     const v = Math.round(Number(kg) * 10) / 10;
     if (!(v > 25 && v < 300)) return false;
     state.weights[iso] = v;
-    state.profile.weightKg = v;              // "current" is simply the newest log
-    if (save() === false) return false;
+    state.profile.weightKg = v;
+    const day = state.tracking[iso] || (state.tracking[iso]={});
+    day.weight_log = v;
+    const ok=save();
+    if (ok===false) return false;
     return true;
   }
 
@@ -533,9 +760,11 @@
     applyTheme,
     setMood, setWeight, weightList, latestWeight, addMeal, removeMeal, setFlow, toggleSymptom, setNote,
     setTracking, setTrackingNumber, setDailyNote, addCustomTag, toggleCustomTag, setBirthControl, visibleCategories, setEnabledCategories, toggleCycleHide, pushModeEpisode,
+    subtractPeriodDates, addPeriodDates, previewImport,
     startPeriod, endPeriod, removePeriodFor, periodAt,
     exportData, exportFile, importData, copyText, isNativeShell,
     createAccount, verifyAccount,
     seedExample, uid
   };
+  if (typeof module === 'object' && module.exports) module.exports = global.FlowraStore;
 })(typeof window !== 'undefined' ? window : globalThis);
