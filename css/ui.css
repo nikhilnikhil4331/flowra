@@ -3060,7 +3060,7 @@ body.has-sheet .buddy-whisper { opacity: 0; transform: translateY(6px) scale(.98
 }
 
 /* ============================================================
-   CLUE-COMPLETE — organized A to Z, no clutter (Flowra style)
+   FLOWRA-COMPLETE — organized A to Z, no clutter
    5 groups collapsed, search, customize with drag — calm
    ============================================================ */
 .clue-track-wrap {
@@ -3140,7 +3140,7 @@ body.has-sheet .buddy-whisper { opacity: 0; transform: translateY(6px) scale(.98
 #customTagList .chip.is-on { background: var(--sage, #B9C7A3); color: #2f2f2f; }
 .daily-note-area { margin-top: 4px; }
 
-/* Calendar filter — up to 3, Clue style */
+/* Calendar filter — up to 3 */
 .cal-filter-bar {
   display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
   padding: 10px 14px; border-radius: 16px; background: var(--raised);
@@ -3168,7 +3168,7 @@ body.has-sheet .buddy-whisper { opacity: 0; transform: translateY(6px) scale(.98
   height: 36px; padding: 0 10px; border-radius: 10px; border:0;
   background: var(--sunken); box-shadow: var(--el-sunken-sm); color: var(--text); font-size:13px;
 }
-/* Marker dots — Clue spec */
+/* Marker dots */
 .cal-cell.is-ovulation::after {
   content:""; position:absolute; top:6px; right:6px; width:7px; height:7px;
   background: transparent; border: 1.5px solid #8AA8A0; transform: rotate(45deg);

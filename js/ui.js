@@ -1245,11 +1245,15 @@
       symptoms: store().symptoms[date],
       mood: store().moods[date],
       note: store().notes[date],
+      trackingNote: (store().tracking[date] && store().tracking[date].dailyNote) || null,
       wellness: store().wellness[date]
     };
     S.update((s) => {
-      delete s.flow[date]; delete s.symptoms[date]; delete s.moods[date]; delete s.notes[date];
+      delete s.flow[date]; delete s.symptoms[date]; delete s.moods[date];
+      delete s.notes[date];
+      if (s.tracking[date]) { delete s.tracking[date].dailyNote; if(!Object.keys(s.tracking[date]).length) delete s.tracking[date]; }
       delete s.wellness[date];
+      if (s.tracking[date]) { delete s.tracking[date].sleep_hours; if(!Object.keys(s.tracking[date]).length) delete s.tracking[date]; }
     });
     view.sheetDraft = { flow: null, symptoms: [], mood: null, note: '', water: 0, sleep: null, energy: null };
     renderSheetChips();
@@ -2175,16 +2179,17 @@
             if (perm === 'default') {
               requestNotificationPermission();
             }
-            S.update((s) => { s.profile.notifications = true; });
+            S.update((s) => { s.profile.notifications = true; s.reminders.enabled = true; });
             scheduleNativeDaily(true);
           } else {
-            S.update((s) => { s.profile.notifications = false; });
+            S.update((s) => { s.profile.notifications = false; s.reminders.enabled = false; });
             scheduleNativeDaily(false);
           }
           renderSettings();
           renderReminderPlan();
           renderNotifyStatus();
           renderNotifyBanner();
+          refreshReminderSchedule();
           feedback('toggle');
           toast(profile().notifications ? 'Reminders on — previews stay discreet' : 'Reminders off');
           return;
@@ -2316,26 +2321,40 @@
         if (act === 'save-cal-note') {
           const iso = view.selected;
           const input = $('#calNoteInput');
-          const val = input ? input.value.trim().slice(0,200) : '';
-          S.update((st)=> {
-            if (val) st.notes[iso] = val;
-            else delete st.notes[iso];
-          });
+          const raw = input ? input.value : '';
+          // Unified: use store's single note path (500 chars, both notes & tracking)
+          const val = raw ? raw.trim().slice(0,500) : '';
+          const before = S.get().notes[iso] || null;
+          const beforeTrack = (S.get().tracking[iso] && S.get().tracking[iso].dailyNote) || null;
+          const ok = val ? S.setDailyNote(iso, val) : S.setNote(iso, '');
+          // setNote/setDailyNote already writes both copies; but ensure failure preserves input
+          if (ok === false) {
+            toast('Could not save — storage may be full. Draft preserved.', { duration: 4000 });
+            // keep input text as user typed (preserve draft)
+            return;
+          }
           feedback('save');
           renderCalNote();
           renderCalendar();
           renderHistory();
+          renderInsights();
           toast(val ? 'Note saved' : 'Note hata diya');
           return;
         }
         if (act === 'clear-cal-note') {
           const iso = view.selected;
-          S.update((st)=> { delete st.notes[iso]; });
+          const ok = S.setNote(iso, '');
+          if (ok === false) {
+            toast('Could not clear — storage may be full.', { duration: 4000 });
+            return;
+          }
           const input = $('#calNoteInput');
           if (input) input.value = '';
           feedback('close');
           renderCalNote();
           renderCalendar();
+          renderHistory();
+          renderInsights();
           toast('Note hata diya');
           return;
         }
@@ -2419,11 +2438,7 @@
     if (reminderTime) {
       reminderTime.addEventListener('change', () => {
         const [h, m] = (reminderTime.value || '20:00').split(':').map(Number);
-        S.update((st) => {
-          st.profile.reminderHour = C.clamp(Number.isFinite(h) ? h : 20, 0, 23);
-          st.profile.reminderMinute = C.clamp(Number.isFinite(m) ? m : 0, 0, 59);
-        });
-        refreshReminderSchedule();
+        setReminderTime(h,m);
         renderSettings();
         feedback('save');
         toast(`Reminders will arrive at ${clockLabel()}`);
@@ -3210,12 +3225,31 @@
   const NOTE_PLAN_SLOTS = 4;
 
   function reminderClock() {
+    // Unified: detailed reminders.time (HH:MM) is single source; fallback to legacy profile hour/minute
+    const t = store().reminders && store().reminders.time;
+    if (t && /^\d{2}:\d{2}$/.test(t)) {
+      const [hh, mm] = t.split(':').map(Number);
+      return { hour: C.clamp(hh,0,23), minute: C.clamp(mm,0,59) };
+    }
     const h = Number(profile().reminderHour);
     const m = Number(profile().reminderMinute);
     return {
       hour: Number.isFinite(h) ? C.clamp(Math.round(h), 0, 23) : 20,
       minute: Number.isFinite(m) ? C.clamp(Math.round(m), 0, 59) : 0
     };
+  }
+  function setReminderTime(h,m){
+    const hh = C.clamp(Math.round(Number(h)),0,23);
+    const mm = C.clamp(Math.round(Number(m)),0,59);
+    const str = String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+    S.update(st=>{
+      st.reminders.time = str;
+      st.reminders.enabled = st.profile.notifications !== false ? true : st.reminders.enabled;
+      st.profile.reminderHour = hh;
+      st.profile.reminderMinute = mm;
+    });
+    refreshReminderSchedule();
+    return str;
   }
 
   const clockLabel = () => {

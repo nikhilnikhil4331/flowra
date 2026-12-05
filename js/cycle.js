@@ -80,13 +80,15 @@
   function stats(periods, profile) {
     const list = normalisePeriods(periods);
     const prof = profile || {};
-    const starts = list.map((p) => p.start);
+    const hidden = new Set((prof.hiddenCycles||[]));
+    const visible = hidden.size ? list.filter(p=> !hidden.has(p.id)) : list;
+    const starts = visible.map((p) => p.start);
     const gaps = [];
     for (let i = 1; i < starts.length; i++) {
       const g = diffDays(starts[i - 1], starts[i]);
       if (g >= MIN_CYCLE && g <= MAX_CYCLE) gaps.push(g);
     }
-    const periodLens = list
+    const periodLens = visible
       .filter((p) => p.end)
       .map((p) => diffDays(p.start, p.end) + 1)
       .filter((n) => n >= 1 && n <= 14);
@@ -114,10 +116,14 @@
 
     return {
       periods: list,
+      visible,
+      allPeriods: list,
+      rawPeriods: list,
       starts,
       gaps,
       periodLens,
-      count: list.length,
+      count: visible.length,
+      totalCount: list.length,
       completeCycles: gaps.length,
       avgCycle: clamp(avgCycle, MIN_CYCLE, MAX_CYCLE),
       avgPeriod: clamp(avgPeriod, 1, 12),
@@ -128,7 +134,9 @@
       source,
       confidence,
       lastStart: starts[starts.length - 1] || null,
-      hasData: starts.length > 0
+      hasData: visible.length > 0,
+      hiddenCount: list.length - visible.length,
+      hasHidden: list.length !== visible.length
     };
   }
 
@@ -176,7 +184,8 @@
       return { stats: s, cycles, hasData: false };
     }
 
-    const list = s.periods;
+    const list = s.visible && s.visible.length ? s.visible : s.periods;
+    // Use visible periods for analysis timeline (hidden excluded)
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
       const next = list[i + 1];

@@ -136,6 +136,31 @@
     out.birthControl = data.birthControl || { method: null, details: {} };
     if (!Array.isArray(out.profile.modeEpisodes)) out.profile.modeEpisodes = [];
     out.reminders = data.reminders || { enabled: false, time: '20:00', types: ['period_soon','period_due','period_late'] };
+    // ---- reminder migration: unify detailed (reminders.time/types) and simple (profile.reminderHour/Minute, notifications) ----
+    // If profile has hour/minute but reminders.time is default and profile was set, migrate to reminders
+    const hasProfileTime = Number.isFinite(data.profile && data.profile.reminderHour) || Number.isFinite(data.profile && data.profile.reminderMinute);
+    const profileTimeStr = (()=>{ const h=data.profile && data.profile.reminderHour, m=data.profile && data.profile.reminderMinute; if(Number.isFinite(h) || Number.isFinite(m)){ const hh=String(Number.isFinite(h)?h:20).padStart(2,'0'); const mm=String(Number.isFinite(m)?m:0).padStart(2,'0'); return hh+':'+mm; } return null; })();
+    if (profileTimeStr && (!data.reminders || !data.reminders.time || data.reminders.time==='20:00')) {
+      // Prefer explicit profile time if it differs from default
+      const isDefaultProfile = (!hasProfileTime);
+      if (!isDefaultProfile) out.reminders.time = profileTimeStr;
+    }
+    // If reminders.time exists but profile hour/minute missing, backfill profile
+    if (out.reminders.time && (!Number.isFinite(out.profile.reminderHour) || !Number.isFinite(out.profile.reminderMinute))) {
+      const [rh, rm] = out.reminders.time.split(':').map(Number);
+      if (Number.isFinite(rh)) out.profile.reminderHour = rh;
+      if (Number.isFinite(rm)) out.profile.reminderMinute = rm;
+    } else if (out.reminders.time) {
+      // Also keep them in sync: reminders.time wins
+      const [rh, rm] = out.reminders.time.split(':').map(Number);
+      if (Number.isFinite(rh)) out.profile.reminderHour = rh;
+      if (Number.isFinite(rm)) out.profile.reminderMinute = rm;
+    }
+    // Sync enabled flags
+    if (out.reminders.enabled && !out.profile.notifications) out.profile.notifications = true;
+    if (out.profile.notifications && !out.reminders.enabled) out.reminders.enabled = true;
+    // Ensure reminders.time is valid HH:MM
+    if (!/^\d{2}:\d{2}$/.test(out.reminders.time||'')) out.reminders.time='20:00';
     out.connect = data.connect || { code: null, sharedWith: [] };
     out.wearables = data.wearables || { oura: null, health: null };
     out.contentBookmarks = Array.isArray(data.contentBookmarks) ? data.contentBookmarks : [];
@@ -179,7 +204,64 @@
 
   const get = () => state;
   function update(fn) {
+    const beforeRT = state.reminders && state.reminders.time;
+    const beforePh = state.profile && state.profile.reminderHour;
+    const beforePm = state.profile && state.profile.reminderMinute;
+    const beforeEnabled = state.reminders && state.reminders.enabled;
+    const beforeNotif = state.profile && state.profile.notifications;
     fn(state);
+    try{
+      const afterRT = state.reminders && state.reminders.time;
+      const afterPh = state.profile && state.profile.reminderHour;
+      const afterPm = state.profile && state.profile.reminderMinute;
+      const afterEnabled = state.reminders && state.reminders.enabled;
+      const afterNotif = state.profile && state.profile.notifications;
+      const rtChanged = beforeRT !== afterRT;
+      const phChanged = beforePh !== afterPh || beforePm !== afterPm;
+      if(rtChanged && !phChanged && /^\d{2}:\d{2}$/.test(afterRT||'')){
+        const [rh, rm] = afterRT.split(':').map(Number);
+        if(Number.isFinite(rh)) state.profile.reminderHour = rh;
+        if(Number.isFinite(rm)) state.profile.reminderMinute = rm;
+      } else if(phChanged && !rtChanged){
+        const hh = Number.isFinite(afterPh) ? afterPh : 20;
+        const mm = Number.isFinite(afterPm) ? afterPm : 0;
+        const str = String(Math.round(hh)).padStart(2,'0')+':'+String(Math.round(mm)).padStart(2,'0');
+        if(/^\d{2}:\d{2}$/.test(str)) state.reminders.time = str;
+      } else if(rtChanged && phChanged){
+        // both changed — if they match, nothing else; if mismatch, prefer RT (single source) and sync profile
+        const [rh, rm] = (afterRT||'20:00').split(':').map(Number);
+        if(Number.isFinite(rh) && Number.isFinite(rm)){
+          const norm = String(rh).padStart(2,'0')+':'+String(rm).padStart(2,'0');
+          const phStr = String(Number.isFinite(afterPh)?afterPh:rh).padStart(2,'0')+':'+String(Number.isFinite(afterPm)?afterPm:rm).padStart(2,'0');
+          if(norm !== phStr){
+            if(Number.isFinite(rh)) state.profile.reminderHour = rh;
+            if(Number.isFinite(rm)) state.profile.reminderMinute = rm;
+          }
+        }
+      } else {
+        // neither explicitly changed — ensure consistency if one side invalid
+        if(!/^\d{2}:\d{2}$/.test(state.reminders.time||'')){
+          const hh = Number.isFinite(state.profile.reminderHour) ? state.profile.reminderHour : 20;
+          const mm = Number.isFinite(state.profile.reminderMinute) ? state.profile.reminderMinute : 0;
+          state.reminders.time = String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+        }
+      }
+      if(!/^\d{2}:\d{2}$/.test(state.reminders.time||'')) state.reminders.time='20:00';
+      // sync enabled/notifications with change detection
+      const notifChanged = beforeNotif !== afterNotif;
+      const enabledChanged = beforeEnabled !== afterEnabled;
+      if(notifChanged && !enabledChanged){
+        state.reminders.enabled = state.profile.notifications === true;
+      } else if(enabledChanged && !notifChanged){
+        state.profile.notifications = state.reminders.enabled === true;
+      } else if(notifChanged && enabledChanged){
+        state.reminders.enabled = state.profile.notifications === true;
+      } else {
+        if(state.reminders.enabled !== (state.profile.notifications===true)){
+          state.reminders.enabled = state.profile.notifications === true;
+        }
+      }
+    }catch(e){}
     const ok = save();
     return ok === false ? false : state;
   }
@@ -408,11 +490,11 @@
     save();
   }
   function setDailyNote(iso, text) {
-    const clean=(text||'').trim().slice(0,1000);
+    // Unified with setNote: both write 500-char dailyNote and notes[iso]; single source
+    const clean=(text||'').trim().slice(0,500);
     const day = state.tracking[iso] || (state.tracking[iso] = {});
-    if (clean) { day.dailyNote = clean; state.notes[iso]=clean.slice(0,500); }
-    else { delete day.dailyNote; delete state.notes[iso]; }
-    if (!Object.keys(day).length) delete state.tracking[iso];
+    if (clean) { day.dailyNote = clean; state.notes[iso]=clean; }
+    else { delete day.dailyNote; delete state.notes[iso]; if(!Object.keys(day).length) delete state.tracking[iso]; }
     const ok=save();
     return ok;
   }
