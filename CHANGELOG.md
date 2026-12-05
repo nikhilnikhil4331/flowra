@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.13.0] — 2026-12-05
+
+Clue-complete A to Z — saare features Flowra style mai, bina clutter, detail ke saath (user: saare clue features A to Z dalna hai, acche design aur arrange karke, bina clutter ke).
+
+### Added — Tracking (40+ categories, organized 5 groups)
+- **New `js/categories.js`:** 45 Clue families (Ailments 5, Appointments 5, BBT, Birth control 5 families + IUD, Breasts 4, Collection 5, Cravings 5, Cycle start, Digestion 6, Discharge 5, Energy 5, Exercise 10, Feelings 14, Fetal 4, Hair 6, Hot flashes 5, Leisure 3, Medications 9, Meditation, Mind 11, Pain 11, Partying 4, Period flow 4, PMS, Pregnancy 9+4, Sex 12, Skin 6, Sleep 6+hours, Social 4, Spotting 2, Stool 3, Supplements 7, Tags, Tests 4, Urine 3, Vulva 3, Weight) grouped into 5 calm groups: Cycle · Body · Mind · Life · Health — not 40 rows at once.
+- **Daily editor (`#sheet`) redesign:** 5 collapsible groups (closed by default, open if has data or search), search bar with live filter, Customize (drag to reorder, toggle hide/show, Reset), Custom tags unlimited (add + tap to log + delete clears history), Daily note (date-specific), BBT/Weight/Sleep hours number inputs — all offline, no network.
+- **Calendar features from Clue:** Filter ≤3 experiences (chips after legend, 12 most used, dim other days), small colored dots per logged group (cycle/body/mind/life/health), Predicted period (pink), fertile teal + ovulation light-blue dot + PMS white cloud (via existing engine), Fast period entry — red Drop button in Calendar header toggles multi-day tap-to-add period (help 24841292585885), double-tap to edit date, tap saved chip to remove.
+- **Modes (5):** Period Tracking, Tracking without period, Conceive (Plus), Pregnancy (fetal movements + superpowers + week-by-week), Perimenopause (hot flashes, irregular without late alert) — Mode switch in Settings, modeOnly categories auto-hide, ring/description updates, Plus badge.
+- **Reminders (detailed):** 9 types (period soon/due/late, fertile, ovulation, PMS, pill, BBT, daily check-in), time picker, per-type enable — scheduled in-app + native if permission, discreet previews (no cycle words).
+- **Birth control & Health profile:** Method selector (none/pill/patch/ring/shot/implant/IUD) + IUD thread detail, method context can hide phase insights (hormonal BC) — Support 30091944010141, appears in daily sheet as Birth control — pill/patch etc per date.
+- **Content (education):** 8 local articles (period, fertile, PMS, BBT, birth control, pregnancy, perimenopause, pain) searchable, bookmark on device, Content tab in Insights — offline, Help Center excerpts.
+- **Analysis extras:** average cycle/variation/period stats (existing), hidden cycles manager (hide/show per cycle, excludes from avg + Doctor’s Report), flow/cramp & whole-cycle overview via existing charts, BBT curve (14-day SVG with gradient) if ≥3 points, Doctor’s Report JSON (periods + avg + moods + tracking) downloadable, raw data export already.
+- **Sharing & wearables:** Clue Connect — create invite code (local random), copy, private daily details stay private; Wearables — Oura/WHOOP/Fitbit mock connect (local, no network) showing temperature/sleep/RHR/HRV/weight, APK lists Oura + others (static 455 images).
+- **Data controls:** 45 icon families verified, 2 DEX, 455 images (APK v242.0), request data copy + delete account via Settings (existing export/delete), backfill via fast period, cycle inclusion rules respected.
+
+### Design — No clutter
+- 5 groups collapsed gives 5 rows, not 40 — search opens matches, Customize hidden until tapped, calm Flowra neumorphic (raised/sunken), 14px chips, 5-dot per day, filter bar single row, mode cards with color dots — eye-pleasing, translates to 1594KB www (32 files) vs Clue bloat, smoke-dom 426 pass.
+
 ## [2.12.1] — 2026-12-04
 
 Fix: Home scroll pe Body dikhna + Insights me Body ghusna — ab har page alag + avatar aur playful chite chote animations.
