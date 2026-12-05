@@ -32,6 +32,7 @@
 
   // ---------- RENDER GROUPS ----------
   let searchQuery = '';
+  let showAll = false;
   let openGroups = new Set(); // ids of groups that are open
   function renderClueGroups() {
     const box = $('#clueGroups');
@@ -66,8 +67,8 @@
     Object.keys(allGroups).forEach(gid => {
       const g = allGroups[gid];
       let cats = grouped[gid] || [];
-      // visible filter
-      if (visibleIds) cats = cats.filter(c => visibleIds.includes(c.id));
+      // visible filter (pinned vs Show All)
+      if (visibleIds && !showAllLocal) cats = cats.filter(c => visibleIds.includes(c.id));
       // mode filter: hide modeOnly categories unless mode matches
       cats = cats.filter(c => !c.modeOnly || c.modeOnly.includes(curMode));
       // search filter inside group
@@ -103,10 +104,11 @@
   function renderCat(cat, tr, q) {
     const sel = tr[cat.id];
     const isNum = cat.kind === 'number';
+    const help = cat.help ? ` title="${esc(cat.help)}"` : '';
     if (isNum) {
       const val = tr[cat.id] == null ? '' : String(tr[cat.id]);
       return `<div class="clue-cat" data-cat="${cat.id}">
-        <div class="clue-cat-head"><strong>${esc(cat.label)}</strong><small>${esc(cat.group)}</small></div>
+        <div class="clue-cat-head"><strong>${esc(cat.label)}</strong><small>${esc(cat.group)}</small><button class="help" data-help="${cat.id}" aria-label="Help for ${esc(cat.label)}"${help}>?</button></div>
         <label class="input-wrap" style="margin:0">
           <input class="input" type="number" data-cat-number="${cat.id}" value="${esc(val)}" placeholder="${esc(cat.placeholder||'')}" step="${cat.step||1}" min="${cat.min||''}" max="${cat.max||''}" inputmode="decimal" aria-label="${esc(cat.label)}">
           <span style="position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--text-3)">${esc(cat.unit||'')}</span>
@@ -125,7 +127,7 @@
       return `<button class="chip ${on ? 'is-on' : ''}" data-cat="${cat.id}" data-opt="${o.key}" type="button">${esc(o.label)}</button>`;
     }).join('');
     return `<div class="clue-cat" data-cat="${cat.id}">
-      <div class="clue-cat-head"><strong>${esc(cat.label)}</strong><small>${esc(cat.hi||cat.group)}</small></div>
+      <div class="clue-cat-head"><strong>${esc(cat.label)}</strong><small>${esc(cat.hi||cat.group)}</small><button class="help" data-help="${cat.id}" aria-label="Help for ${esc(cat.label)}">?</button></div>
       <div class="chip-row">${chips}</div>
     </div>`;
   }
@@ -435,6 +437,17 @@
   function bindClue() {
     const wrap = $('#clueTrackWrap');
     if (!wrap) return;
+    // Show All toggle injection
+    if (wrap && !wrap.querySelector('#btnShowAll')) {
+      const btn = document.createElement('button');
+      btn.id='btnShowAll';
+      btn.className='btn-mini';
+      btn.textContent='Show All';
+      btn.style.marginTop='6px';
+      btn.setAttribute('data-act','toggle-show-all');
+      wrap.querySelector('.clue-search-row')?.after(btn);
+    }
+
     // group toggle
     wrap.addEventListener('click', (e)=>{
       const head = e.target.closest('[data-group-toggle]');
@@ -444,6 +457,8 @@
         renderClueGroups();
         return;
       }
+      const helpBtn = e.target.closest('[data-help]');
+      if (helpBtn) { const cat = CAT.byId(helpBtn.dataset.help); const msg = cat && cat.help ? cat.help : 'No help.'; if (global.FlowraUI) global.FlowraUI.toast(msg); return; }
       const chip = e.target.closest('[data-cat][data-opt]');
       if (chip) {
         const cat = chip.dataset.cat; const opt = chip.dataset.opt;
@@ -496,6 +511,7 @@
       }
     });
     wrap.addEventListener('click', (e)=>{
+      if (e.target.closest('[data-act="toggle-show-all"]')) { showAll = !showAll; e.target.textContent = showAll ? 'Show pinned only' : 'Show All'; renderClueGroups(); return; }
       if (e.target.closest('[data-act="clear-clue-search"]')) {
         searchQuery = '';
         const inp = $('#clueSearch'); if (inp) inp.value = '';
@@ -567,6 +583,7 @@
       if (modeBtn) {
         const m = modeBtn.dataset.mode;
         S.update(s=> s.profile.mode = m);
+        try{ S.pushModeEpisode(m); }catch(e){}
         renderModeSwitch();
         // adjust home ring description via re-render
         if (global.FlowraUI && global.FlowraUI.renderAll) global.FlowraUI.renderAll();
@@ -613,6 +630,204 @@
     });
   }
 
+
+  // ---------- MONTH & YEAR PICKER + ENHANCED MARKERS ----------
+  function renderMonthYearPicker() {
+    const holder = document.querySelector('#calMonth');
+    if (!holder || holder.querySelector('select')) return;
+    const ui = global.FlowraUI;
+    if (!ui || !ui.view) return;
+    const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    let html = '<div class="cal-month-picker">';
+    html += '<select id="calMonthSelect" aria-label="Month">';
+    months.forEach((m,i)=> html += `<option value="${i}" ${ui.view.calMonth===i?'selected':''}>${m}</option>`);
+    html += '</select>';
+    html += '<select id="calYearSelect" aria-label="Year">';
+    const curY = ui.view.calYear;
+    for(let y=curY-5; y<=curY+5; y++) html += `<option value="${y}" ${y===curY?'selected':''}>${y}</option>`;
+    html += '</select>';
+    html += '</div>';
+    holder.innerHTML = html;
+  }
+
+  // Enhanced markers — ovulation diamond, PMS cloud, spotting purple, already via injectCalendarDots extended
+  function enhanceCalendarMarkers() {
+    const grid = document.querySelector('#calGrid');
+    if (!grid) return;
+    const periods = store().periods || [];
+    // build timeline to get ovulation per cycle
+    let cycles = [];
+    try { cycles = global.FlowraCycle.buildTimeline(periods, profile(), { future: 4 }).cycles || []; } catch(e){}
+    const tracking = store().tracking || {};
+    // for each day cell, add classes
+    grid.querySelectorAll('.cal-cell[data-date]').forEach(el => {
+      const iso = el.dataset.date;
+      // ovulation diamond
+      const c = cycles.find(cy => cy.ovulation === iso);
+      if (c) el.classList.add('is-ovulation');
+      else el.classList.remove('is-ovulation');
+      // PMS predicted: 2 days before predicted period if user has logged pms before
+      const hasPmsHistory = Object.values(tracking).some(d => d.pms && d.pms.length);
+      if (hasPmsHistory) {
+        const predCycle = cycles.find(cy => cy.periodStart && cy.periodStart > iso && global.FlowraCycle.diffDays(iso, cy.periodStart) <=2 && global.FlowraCycle.diffDays(iso, cy.periodStart) >=0);
+        if (predCycle) el.classList.add('is-pms');
+      }
+      // spotting purple
+      const day = tracking[iso] || {};
+      if (day.spotting && day.spotting.length) el.classList.add('is-spotting');
+      else el.classList.remove('is-spotting');
+    });
+  }
+
+  // ---------- BULK PERIOD SHEET (atomic, with flow, never spotting->period) ----------
+  let bulkFlowChoice = null;
+  function openBulkPeriod() {
+    const sh = document.querySelector('#bulkPeriod');
+    if (!sh) return;
+    const today = global.FlowraCycle.ymd(new Date());
+    const startInput = document.querySelector('#bulkStart');
+    const endInput = document.querySelector('#bulkEnd');
+    if (startInput && !startInput.value) startInput.value = today;
+    if (endInput && !endInput.value) endInput.value = today;
+    bulkFlowChoice = null;
+    document.querySelectorAll('#bulkFlowRow .chip').forEach(c=>c.classList.remove('is-on'));
+    updateBulkPreview();
+    sh.hidden = false; requestAnimationFrame(()=> sh.classList.add('is-open'));
+    document.body.style.overflow='hidden';
+  }
+  function closeBulkPeriod(){
+    const sh=document.querySelector('#bulkPeriod');
+    if(!sh) return;
+    sh.classList.remove('is-open'); document.body.style.overflow='';
+    setTimeout(()=>{ sh.hidden=true; },280);
+  }
+  function updateBulkPreview(){
+    const box=document.querySelector('#bulkPreview');
+    const s=document.querySelector('#bulkStart')?.value;
+    const e=document.querySelector('#bulkEnd')?.value;
+    const flow=bulkFlowChoice;
+    if(!box) return;
+    if(!s || !e) { box.textContent='Choose start and end date.'; return; }
+    if(s>e) { box.textContent='Start must be ≤ end.'; return; }
+    if(!flow) { box.textContent='Choose a flow. Range '+s+' → '+e+' — spotting stays spotting.'; return; }
+    // preview collisions
+    let count=0, collisions=[];
+    let cur=new Date(s+'T00:00:00'); const endD=new Date(e+'T00:00:00');
+    while(cur <= endD){
+      const iso=cur.toISOString().slice(0,10);
+      count++;
+      const existing = store().flow[iso];
+      const tr = (store().tracking[iso]||{});
+      if (existing || (tr.spotting && tr.spotting.length)) collisions.push(iso + (existing ? ' has '+existing : ' spotting'));
+      cur.setDate(cur.getDate()+1);
+    }
+    box.innerHTML = `${count} date(s) selected — flow: <b>${flow==='remove'?'remove':'`+flow+`'}</b>` + (collisions.length? `<br><small> collisions: ${collisions.slice(0,4).join(', ')}${collisions.length>4?' +'+(collisions.length-4):''} — will be overwritten, spotting stays separate, symptoms/notes untouched.</small>` : `<br><small>No collisions — clean range. Symptoms/notes unchanged.</small>`);
+    const btn=document.querySelector('#bulkConfirm');
+    if(btn) btn.disabled = !flow || s>e;
+  }
+  function confirmBulkPeriod(){
+    const s=document.querySelector('#bulkStart')?.value;
+    const e=document.querySelector('#bulkEnd')?.value;
+    if(!s || !e || !bulkFlowChoice) return;
+    let isos=[];
+    let cur=new Date(s+'T00:00:00'); const endD=new Date(e+'T00:00:00');
+    while(cur <= endD){ isos.push(cur.toISOString().slice(0,10)); cur.setDate(cur.getDate()+1); }
+    // snapshot for undo
+    const snap = JSON.parse(JSON.stringify({ flow: store().flow, periods: store().periods, tracking: store().tracking }));
+    // atomic update
+    S.update(st=>{
+      isos.forEach(iso=>{
+        if(bulkFlowChoice==='remove'){
+          delete st.flow[iso];
+          // also remove period entry? Use removePeriodFor per date but avoid spotting conversion
+          st.periods = st.periods.filter(p=>{
+            const end=p.end||p.start;
+            return !(iso >= p.start && iso <= end);
+          });
+        } else {
+          st.flow[iso]=bulkFlowChoice;
+          // ensure period exists for this date — create if not, but spotting stays separate
+          const hasPeriod = st.periods.find(p=>{ const end=p.end||p.start; return iso>=p.start && iso<=end; });
+          if(!hasPeriod){
+            // check if close to existing period to extend, else create new
+            const prev = st.periods.filter(p=>p.start < iso).sort((a,b)=>a.start.localeCompare(b.start)).pop();
+            if(prev && !prev.end && global.FlowraCycle.diffDays(prev.start, iso)===1) {}
+            else st.periods.push({ id: Date.now().toString(36)+Math.random().toString(36).slice(2,4), start: iso, end: iso });
+          }
+          // never touch st.tracking.spotting
+        }
+      });
+      st.periods.sort((a,b)=>a.start.localeCompare(b.start));
+    });
+    closeBulkPeriod();
+    if(global.FlowraUI && global.FlowraUI.renderAll) global.FlowraUI.renderAll();
+    if(global.FlowraUI && global.FlowraUI.toast) global.FlowraUI.toast(`Updated ${isos.length} date(s) — tap Undo to revert`, { action:'Undo', onAction: ()=>{
+      S.update(st=>{ st.flow=snap.flow; st.periods=snap.periods; st.tracking=snap.tracking; });
+      if(global.FlowraUI.renderAll) global.FlowraUI.renderAll();
+    }});
+    // also need to refresh calendar dots
+    try{ injectCalendarDots(); }catch(e){}
+  }
+
+  // ---------- FILTER SHEET ----------
+  let filterDraft = [];
+  function openFilterSheet(){
+    const sh=document.querySelector('#calFilterSheet');
+    if(!sh) return;
+    filterDraft=[...calFilter];
+    renderFilterSheetOptions();
+    sh.hidden=false; requestAnimationFrame(()=> sh.classList.add('is-open'));
+  }
+  function closeFilterSheet(){ const sh=document.querySelector('#calFilterSheet'); if(!sh) return; sh.classList.remove('is-open'); setTimeout(()=> sh.hidden=true,260); }
+  function renderFilterSheetOptions(){
+    const box=document.querySelector('#filterOptions');
+    if(!box) return;
+    const q=(document.querySelector('#filterSearch')?.value||'').toLowerCase();
+    const all = CAT.CATEGORIES;
+    // only previously logged experiences + custom tags
+    const loggedKeys = new Set();
+    Object.values(store().tracking||{}).forEach(d=> Object.keys(d).forEach(k=> { if(Array.isArray(d[k])) d[k].forEach(v=> loggedKeys.add(k+':'+v)); else if(typeof d[k]==='number') loggedKeys.add(k); }));
+    (store().customTags||[]).forEach(t=> loggedKeys.add('tag:'+t));
+    // build list of categories that have at least one logged option, plus show all if none
+    let options=[];
+    all.forEach(cat=>{
+      const opts=cat.options||[];
+      opts.forEach(o=>{
+        const key=cat.id+':'+o.key;
+        if(loggedKeys.has(key) || !q) {
+          if(!q || cat.label.toLowerCase().includes(q) || o.label.toLowerCase().includes(q)) options.push({ cat, opt:o, key, logged: loggedKeys.has(key) });
+        }
+      });
+      if(cat.kind==='number' && loggedKeys.has(cat.id)) options.push({ cat, opt:{label: cat.label+' value', key: cat.id}, key: cat.id, logged:true });
+    });
+    if(!options.length) { box.innerHTML='<p class="sub">No previously logged experiences match “'+esc(q)+'”.</p>'; return; }
+    box.innerHTML = options.slice(0,48).map(o=>`<label class="set-row" style="padding:8px 10px"><div class="lbl"><strong>${esc(o.cat.label)} · ${esc(o.opt.label)}</strong><small>${o.logged?'Previously logged':''}</small></div><input type="checkbox" data-filter-key="${o.cat.id}" value="${o.opt.key}" ${filterDraft.includes(o.cat.id)?'checked':''}></label>`).join('');
+    const summary=document.querySelector('#filterSummary');
+    if(summary) summary.textContent = filterDraft.length ? 'Applied: '+filterDraft.join(', ') : 'No filter — tap up to 3.';
+    const noRes=document.querySelector('#filterNoResult');
+    // no-result handled via calendar dim
+  }
+
+  // ---------- LEARN PAGE SEARCH ----------
+  function renderLearnGrid(){
+    const grid=document.querySelector('#learnGridMain');
+    if(!grid) return;
+    const q=(document.querySelector('#learnSearchMain')?.value||'').toLowerCase();
+    const articles=[
+      { id:'period', title:'Period: what is typical', ex:'Flow shades (light→very heavy), duration 2–7 days, and when to seek care. Spotting vs period.' , ref:'Clue Support 215935063'},
+      { id:'fertile', title:'Fertile window — an estimate', ex:'Why predicted fertile days and ovulation are estimates, not contraception.' , ref:'Clue 290488...'},
+      { id:'pms', title:'PMS — more than a mood', ex:'White cloud marker, distinct from estimated PMS — track explicitly.' , ref:'Support 441...'},
+      { id:'bbt', title:'Basal body temperature', ex:'Value °C/°F, time, note — keep wearable skin temp separate.' , ref:'APK BBT'},
+      { id:'birth', title:'Birth control & period', ex:'Pill/patch/ring/shot/implant/IUD — method context can hide phase insights.' , ref:'300919...'},
+      { id:'pregnancy', title:'Pregnancy week by week', ex:'Dating anchor, week/trimester, fetal movements, weekly cards.' , ref:'Mode Pregnancy'},
+      { id:'perimenopause', title:'Perimenopause', ex:'Irregular patterns, hot flashes, sleep/night sweats, no diagnosis.' , ref:'Mode Perimenopause'},
+      { id:'pain', title:'Pain: cramps vs other', ex:'Pain free vs cramps, ovulation-area pain, migraine with aura.' , ref:'Category Pain'}
+    ];
+    const filtered=articles.filter(a=> !q || a.title.toLowerCase().includes(q) || a.ex.toLowerCase().includes(q));
+    grid.innerHTML = filtered.map(a=>`<div class="content-card"><h4>${esc(a.title)}</h4><p>${esc(a.ex)}</p><small class="sub">Ref: ${esc(a.ref)}</small><div class="mini-actions" style="margin-top:8px"><button class="btn-mini" data-open-learn="${a.id}">Open</button></div></div>`).join('') || '<p class="sub">No articles for “'+esc(q)+'”.</p>';
+  }
+
+
   // Patch Sheet open to refresh clue groups
   function patchSheet() {
     const UI = global.FlowraUI;
@@ -630,6 +845,8 @@
       UI.renderCalendar = function () {
         const r = origCal.apply(this, arguments);
         try {
+          renderMonthYearPicker();
+          enhanceCalendarMarkers();
           renderCalFilterBar();
           injectCalendarDots();
           applyCalFilter();
@@ -762,7 +979,87 @@
     if (nav) nav.appendChild(btn);
   }
 
+
+  // ---------- ADDITIONAL PROFILE GROUPS (Health Profile, Tracking Setup, Data & Privacy) ----------
+
+  function renderBodyLinks(){
+    const bodyPage = document.querySelector('#page-body');
+    if (!bodyPage || document.querySelector('#bodyToSheet')) return;
+    const wCard = bodyPage.querySelector('.w-card');
+    if (!wCard) return;
+    const link = document.createElement('button');
+    link.id='bodyToSheet';
+    link.className='btn-mini';
+    link.setAttribute('data-act','open-sheet');
+    link.textContent='Open today’s full editor';
+    link.style.marginTop='8px';
+    wCard.after(link);
+  }
+
+  function renderAdditionalProfileBlocks(){
+    const settings = document.querySelector('#page-settings');
+    if (!settings) return;
+    // Health Profile basics link
+    if (!document.querySelector('#healthProfileBlock')) {
+      const el = document.createElement('div');
+      el.id = 'healthProfileBlock';
+      el.className = 'settings-block';
+      el.innerHTML = `<div class="set-row" style="display:block">
+        <div class="lbl"><strong>Health Profile</strong><small>Birth-control context, usual cycle/period length, units (kg/lb, °C/°F), height/age for Body estimates — affects predictions and phase explanations. Hormonal birth control can hide phase insights.</small></div>
+        <div class="mini-actions" style="margin-top:8px"><button class="btn-mini" data-act="open-body-setup">Edit height/age/target</button><button class="btn-mini" data-act="open-bc">Birth control</button></div>
+      </div>`;
+      // insert before Data block
+      const anchor = document.querySelector('#page-settings .settings-block:nth-of-type(3)');
+      if (anchor) anchor.after(el);
+      else settings.appendChild(el);
+    }
+    // Tracking Setup summary
+    if (!document.querySelector('#trackingSetupBlock')) {
+      const el = document.createElement('div');
+      el.id = 'trackingSetupBlock';
+      el.className = 'settings-block';
+      el.innerHTML = `<div class="set-row" style="display:block">
+        <div class="lbl"><strong>Tracking Setup</strong><small>Choose categories for Quick Log, manage enablement & order by mode. Pinned = always in Quick Log; Show All reveals hidden categories with search and help.</small></div>
+        <div class="mini-actions" style="margin-top:8px"><button class="btn-mini accent" data-act="open-sheet">Open Quick Log</button><button class="btn-mini" data-act="toggle-clue-customize">Customize</button></div>
+      </div>`;
+      document.querySelector('#healthProfileBlock')?.after(el);
+    }
+    // Learn link
+    if (!document.querySelector('#learnLinkBlock')) {
+      const el = document.createElement('div');
+      el.id = 'learnLinkBlock';
+      el.className = 'settings-block';
+      el.innerHTML = `<button class="set-row" data-nav="learn" style="width:100%;text-align:left"><div class="lbl"><strong>Learn</strong><small>Searchable articles by topic, linked to calendar/tracking context — original Flowra copy with references.</small></div><span class="chev"><svg width="18" height="18"><use href="#i-bulb"/></svg></span></button>`;
+      document.querySelector('#trackingSetupBlock')?.after(el);
+    }
+    // Data & Privacy
+    if (!document.querySelector('#dataPrivacyBlock')) {
+      const el = document.createElement('div');
+      el.id = 'dataPrivacyBlock';
+      el.className = 'settings-block';
+      el.innerHTML = `<div class="set-row" style="display:block">
+        <div class="lbl"><strong>Data & Privacy</strong><small>Local-first. Health values excluded from telemetry and lock-screen text. Export, scoped deletion and account deletion with backup prompt.</small></div>
+        <div class="mini-actions" style="margin-top:8px"><button class="btn-mini" data-act="export">Export JSON</button><button class="btn-mini" data-act="build-doctor-report">Health Summary PDF</button><button class="btn-mini" data-act="delete-data" style="color:#C93B42">Delete all</button></div>
+      </div>`;
+      document.querySelector('#learnLinkBlock')?.after(el);
+    }
+    // Support
+    if (!document.querySelector('#supportBlock')) {
+      const el = document.createElement('div');
+      el.id = 'supportBlock';
+      el.className = 'settings-block';
+      el.innerHTML = `<div class="set-row" style="display:block">
+        <div class="lbl"><strong>Support & Feedback</strong><small>Contextual help (?) on each category, searchable FAQs (Learn), feedback via buddy. Community requires backend — currently disabled, documented.</small></div>
+        <div class="mini-actions" style="margin-top:8px"><button class="btn-mini" data-act="open-buddy">Ask Buddy</button><button class="btn-mini" data-act="open-learn">Browse Learn</button></div>
+        <p class="sub" style="margin-top:6px">Community: service-backed feature with moderation — <b>blocked</b>: missing community infrastructure, moderation service, abuse handling. Disabled until contracts + approvals.</p>
+      </div>`;
+      document.querySelector('#dataPrivacyBlock')?.after(el);
+    }
+  }
+
   function initClueUI() {
+    renderMonthYearPicker();
+    enhanceCalendarMarkers();
     renderModeSwitch();
     renderBirthControl();
     renderRemindersDetail();
@@ -772,6 +1069,9 @@
     renderAnalysisExtras();
     renderCalFilterBar();
     renderFastPeriodBtn();
+    renderAdditionalProfileBlocks();
+    renderBodyLinks();
+    renderLearnGrid();
     bindClue();
     // extra binds for new blocks
     document.addEventListener('click', (e)=>{
@@ -779,6 +1079,8 @@
       if (bc) { S.setBirthControl(bc.dataset.bc==='none'?null:bc.dataset.bc, {}); renderBirthControl(); if (global.FlowraUI) global.FlowraUI.toast('Birth control updated'); return; }
       const bd = e.target.closest('[data-bc-detail]');
       if (bd) { const cur = store().birthControl.method; S.setBirthControl(cur, { status: bd.dataset.bcDetail }); renderBirthControl(); return; }
+      if (e.target.closest('[data-act="open-bc"]')) { document.querySelector('#bcBlock')?.scrollIntoView({behavior:'smooth'}); return; }
+      if (e.target.closest('[data-act="open-learn"]')) { const ui=global.FlowraUI; if(ui && ui.view) { location.hash='#learn'; if(global.FlowraMain) try{ global.FlowraMain.go && global.FlowraMain.go('learn'); }catch(e){} } return; }
       if (e.target.closest('[data-wearable]')) {
         const w = e.target.closest('[data-wearable]').dataset.wearable;
         S.update(s=> { s.wearables[w] = s.wearables[w] ? null : { connectedAt: new Date().toISOString() }; });
@@ -805,6 +1107,8 @@
       }
     });
     document.addEventListener('change', (e)=>{
+      if(e.target.id==='calMonthSelect'){ const ui=global.FlowraUI; if(!ui) return; ui.view.calMonth=Number(e.target.value); if(ui.renderCalendar) ui.renderCalendar(); return; }
+      if(e.target.id==='calYearSelect'){ const ui=global.FlowraUI; if(!ui) return; ui.view.calYear=Number(e.target.value); if(ui.renderCalendar) ui.renderCalendar(); return; }
       const cb = e.target.closest('[data-rem-type]');
       if (cb) {
         const id = cb.dataset.remType;
@@ -819,6 +1123,48 @@
         if (global.FlowraUI) global.FlowraUI.toast('Reminder time: '+e.target.value);
       }
     });
+    // bulk period sheet binds
+    const bulkFlowRow=document.querySelector('#bulkFlowRow');
+    if(bulkFlowRow) bulkFlowRow.addEventListener('click', (e)=>{
+      const b=e.target.closest('[data-bulk-flow]');
+      if(!b) return;
+      bulkFlowChoice=b.dataset.bulkFlow;
+      bulkFlowRow.querySelectorAll('.chip').forEach(c=>c.classList.remove('is-on'));
+      b.classList.add('is-on');
+      updateBulkPreview();
+    });
+    document.querySelector('#bulkStart')?.addEventListener('change', updateBulkPreview);
+    document.querySelector('#bulkEnd')?.addEventListener('change', updateBulkPreview);
+    document.addEventListener('click', (e)=>{
+      if(e.target.closest('[data-act="close-bulk-period"]')) closeBulkPeriod();
+      if(e.target.closest('[data-act="confirm-bulk-period"]')) confirmBulkPeriod();
+      if(e.target.closest('#calFastPeriod') && !fastPeriodMode) { openBulkPeriod(); } // also open bulk sheet alternative
+      if(e.target.closest('[data-act="close-filter"]')) closeFilterSheet();
+      if(e.target.closest('[data-act="apply-filter"]')) { calFilter=[...filterDraft]; renderCalFilterBar(); applyCalFilter(); closeFilterSheet(); if(!calFilter.length) document.querySelector('#filterNoResult').hidden=false; }
+      if(e.target.closest('[data-act="clear-filter"]')) { filterDraft=[]; calFilter=[]; renderFilterSheetOptions(); renderCalFilterBar(); applyCalFilter(); }
+      if(e.target.closest('[data-act="open-filter"]')) openFilterSheet();
+    });
+    document.querySelector('#filterSearch')?.addEventListener('input', renderFilterSheetOptions);
+    document.querySelector('#learnSearchMain')?.addEventListener('input', renderLearnGrid);
+
+    document.querySelector('#page-learn')?.addEventListener('click', (e)=>{
+      if(e.target.closest('[data-open-learn]')) {
+        const id=e.target.closest('[data-open-learn]').dataset.openLearn;
+        if(global.FlowraUI) global.FlowraUI.toast('Opening '+id+' — local article');
+      }
+    });
+    // calendar filter via sheet checkbox
+    document.addEventListener('change', (e)=>{
+      const cb=e.target.closest('[data-filter-key]');
+      if(!cb) return;
+      const catId=cb.dataset.filterKey;
+      const idx=filterDraft.indexOf(catId);
+      if(cb.checked){ if(filterDraft.length>=3){ cb.checked=false; if(global.FlowraUI) global.FlowraUI.toast('Up to 3 choices'); return; } if(idx<0) filterDraft.push(catId); }
+      else { if(idx>=0) filterDraft.splice(idx,1); }
+      const summary=document.querySelector('#filterSummary');
+      if(summary) summary.textContent = filterDraft.length ? 'Draft: '+filterDraft.join(', ') : 'No filter';
+    });
+
     // calendar fast toggling — intercept cal day clicks when fast mode on
     document.addEventListener('click', (e)=>{
       if (!fastPeriodMode) return;
