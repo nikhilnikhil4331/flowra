@@ -11,7 +11,7 @@
   const C = global.FlowraCycle;
 
   const defaults = () => ({
-    version: 2,
+    version: 3,
     createdAt: new Date().toISOString(),
     profile: {
       name: 'Riley',
@@ -30,17 +30,28 @@
       age: null,
       activity: 'light',           // low | light | active | high
       goal: 'maintain',            // lose | maintain | gain
-      targetKg: null
+      targetKg: null,
+      mode: 'period',              // Clue modes: period | tracking | conceive | pregnancy | perimenopause
+      enabledCategories: null,     // null = all visible; else array of ids user kept
+      hiddenCycles: []             // ids of cycles hidden from analysis
     },
     account: null,                 // { email, hash, createdAt } — on-device only
     periods: [],
     moods: {},
     flow: {},
     symptoms: {},
-    notes: {},
+    notes: {},                   // legacy per-day free text (now also in tracking.dailyNote)
     wellness: {},                  // { 'YYYY-MM-DD': { water, sleep, energy } }
     weights: {},                   // { 'YYYY-MM-DD': kg }
     meals: {},                     // { 'YYYY-MM-DD': [ { id, dish, qty, photo, at } ] }
+    tracking: {},                  // { 'YYYY-MM-DD': { categoryId: [optionKeys], bbt: number, weight_log: number, sleep_hours: number, customTags: [str], dailyNote: str } }
+    customTags: [],                // global list of user-created tags
+    bbt: {},                       // { 'YYYY-MM-DD': temp } alias for convenience (also in tracking)
+    birthControl: { method: null, details: {} },
+    reminders: { enabled: false, time: '20:00', types: ['period_soon','period_due','period_late'] },
+    connect: { code: null, sharedWith: [] },
+    wearables: { oura: null, health: null },
+    contentBookmarks: [],
     meta: { onboarded: false, seed: false }
   });
 
@@ -93,6 +104,24 @@
     out.wellness = data.wellness || {};
     out.weights = data.weights || {};
     out.meals = data.meals || {};
+    out.tracking = data.tracking || {};
+    out.customTags = Array.isArray(data.customTags) ? data.customTags : [];
+    out.bbt = data.bbt || {};
+    out.birthControl = data.birthControl || { method: null, details: {} };
+    out.reminders = data.reminders || { enabled: false, time: '20:00', types: ['period_soon','period_due','period_late'] };
+    out.connect = data.connect || { code: null, sharedWith: [] };
+    out.wearables = data.wearables || { oura: null, health: null };
+    out.contentBookmarks = Array.isArray(data.contentBookmarks) ? data.contentBookmarks : [];
+    // migrate old moods/flow/symptoms into tracking for richer view if tracking empty
+    if (Object.keys(out.tracking).length === 0 && (Object.keys(out.moods).length || Object.keys(out.flow).length || Object.keys(out.symptoms).length)) {
+      const allDates = new Set([...Object.keys(out.moods), ...Object.keys(out.flow), ...Object.keys(out.symptoms), ...Object.keys(out.notes)]);
+      allDates.forEach(d => {
+        const t = out.tracking[d] || (out.tracking[d] = {});
+        if (out.moods[d] != null) t.mood_legacy = [String(out.moods[d])];
+        if (out.flow[d]) t.period_flow = [out.flow[d]];
+        if (out.symptoms[d]) t._symptoms = out.symptoms[d];
+      });
+    }
     return out;
   }
 
@@ -214,6 +243,70 @@
       const end = p.end || C.addDays(p.start, len - 1);
       return iso >= p.start && iso <= end;
     }) || null;
+  }
+
+  /* ---------------- clue-complete tracking ---------------- */
+  function setTracking(iso, categoryId, optionKey) {
+    const day = state.tracking[iso] || (state.tracking[iso] = {});
+    const arr = day[categoryId] || (day[categoryId] = []);
+    const idx = arr.indexOf(optionKey);
+    if (idx >= 0) arr.splice(idx,1); else arr.push(optionKey);
+    if (!arr.length) delete day[categoryId];
+    if (!Object.keys(day).length) delete state.tracking[iso];
+    save();
+    return day[categoryId] || [];
+  }
+  function setTrackingNumber(iso, categoryId, value) {
+    const day = state.tracking[iso] || (state.tracking[iso] = {});
+    if (value == null || value === '') delete day[categoryId]; else day[categoryId] = Number(value);
+    if (!Object.keys(day).length) delete state.tracking[iso];
+    if (categoryId === 'bbt' && value != null) state.bbt[iso] = Number(value);
+    if (categoryId === 'bbt' && value == null) delete state.bbt[iso];
+    save();
+  }
+  function setDailyNote(iso, text) {
+    const clean=(text||'').trim().slice(0,1000);
+    const day = state.tracking[iso] || (state.tracking[iso] = {});
+    if (clean) day.dailyNote = clean; else delete day.dailyNote;
+    if (!Object.keys(day).length) delete state.tracking[iso];
+    setNote(iso, clean);
+    save();
+  }
+  function addCustomTag(tag) {
+    const clean=String(tag||'').trim().slice(0,24);
+    if(!clean) return false;
+    if(state.customTags.includes(clean)) return false;
+    state.customTags.push(clean);
+    save(); return true;
+  }
+  function toggleCustomTag(iso, tag) {
+    const day = state.tracking[iso] || (state.tracking[iso] = {});
+    const arr = day.customTags || (day.customTags = []);
+    const i=arr.indexOf(tag);
+    if(i>=0) arr.splice(i,1); else arr.push(tag);
+    if(!arr.length) delete day.customTags;
+    if(!Object.keys(day).length) delete state.tracking[iso];
+    save();
+  }
+  function setBirthControl(method, details) {
+    state.birthControl = { method, details: details||{} };
+    save();
+  }
+  function visibleCategories() {
+    const all = global.FlowraCategories ? global.FlowraCategories.CATEGORIES : [];
+    const enabled = state.profile.enabledCategories;
+    if(!enabled) return all;
+    return all.filter(c=> enabled.includes(c.id));
+  }
+  function setEnabledCategories(ids) {
+    state.profile.enabledCategories = ids && ids.length ? [...ids] : null;
+    save();
+  }
+  function toggleCycleHide(cycleId) {
+    const arr = state.profile.hiddenCycles || (state.profile.hiddenCycles=[]);
+    const i = arr.indexOf(cycleId);
+    if(i>=0) arr.splice(i,1); else arr.push(cycleId);
+    save();
   }
 
   /* ---------------- export ---------------- */
@@ -419,6 +512,7 @@
     load, save, get, update, reset,
     applyTheme,
     setMood, setWeight, weightList, latestWeight, addMeal, removeMeal, setFlow, toggleSymptom, setNote,
+    setTracking, setTrackingNumber, setDailyNote, addCustomTag, toggleCustomTag, setBirthControl, visibleCategories, setEnabledCategories, toggleCycleHide,
     startPeriod, endPeriod, removePeriodFor, periodAt,
     exportData, exportFile, importData, copyText, isNativeShell,
     createAccount, verifyAccount,
