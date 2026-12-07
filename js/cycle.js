@@ -70,16 +70,25 @@
   }
 
   /** cycle starts, cycle lengths (from start-to-start gaps), period lengths */
+  function isForecastAllowed(mode) {
+    // Shared mode rule: pregnancy and tracking suppress bleeding/fertile forecasts
+    if (mode === 'pregnancy') return false;
+    if (mode === 'tracking') return false;
+    return true;
+  }
+
   function stats(periods, profile) {
     const list = normalisePeriods(periods);
     const prof = profile || {};
-    const starts = list.map((p) => p.start);
+    const hidden = new Set((prof.hiddenCycles||[]));
+    const visible = hidden.size ? list.filter(p=> !hidden.has(p.id)) : list;
+    const starts = visible.map((p) => p.start);
     const gaps = [];
     for (let i = 1; i < starts.length; i++) {
       const g = diffDays(starts[i - 1], starts[i]);
       if (g >= MIN_CYCLE && g <= MAX_CYCLE) gaps.push(g);
     }
-    const periodLens = list
+    const periodLens = visible
       .filter((p) => p.end)
       .map((p) => diffDays(p.start, p.end) + 1)
       .filter((n) => n >= 1 && n <= 14);
@@ -107,10 +116,14 @@
 
     return {
       periods: list,
+      visible,
+      allPeriods: list,
+      rawPeriods: list,
       starts,
       gaps,
       periodLens,
-      count: list.length,
+      count: visible.length,
+      totalCount: list.length,
       completeCycles: gaps.length,
       avgCycle: clamp(avgCycle, MIN_CYCLE, MAX_CYCLE),
       avgPeriod: clamp(avgPeriod, 1, 12),
@@ -121,7 +134,9 @@
       source,
       confidence,
       lastStart: starts[starts.length - 1] || null,
-      hasData: starts.length > 0
+      hasData: visible.length > 0,
+      hiddenCount: list.length - visible.length,
+      hasHidden: list.length !== visible.length
     };
   }
 
@@ -154,11 +169,14 @@
     };
   }
 
-  /** recorded cycles + a few projected ones */
+  /** recorded cycles + a few projected ones — mode-aware */
   function buildTimeline(periods, profile, opts) {
     const s = stats(periods, profile);
     const o = opts || {};
-    const future = Number.isFinite(o.future) ? o.future : 6;
+    const mode = (profile && profile.mode) || (o.mode) || 'period';
+    const allowForecast = isForecastAllowed(mode);
+    let future = Number.isFinite(o.future) ? o.future : 6;
+    if (!allowForecast) future = 0;
     const cycles = [];
 
     if (!s.hasData) {
@@ -166,7 +184,8 @@
       return { stats: s, cycles, hasData: false };
     }
 
-    const list = s.periods;
+    const list = s.visible && s.visible.length ? s.visible : s.periods;
+    // Use visible periods for analysis timeline (hidden excluded)
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
       const next = list[i + 1];
@@ -207,6 +226,7 @@
   function dayInfo(dateISO, periods, profile, opts) {
     const prof = profile || {};
     const o = opts || {};
+    const allowForecast = isForecastAllowed(prof.mode || 'period');
     const t = buildTimeline(periods, prof, o);
     const today = dateISO || ymd(new Date());
     const refToday = o.refToday || ymd(new Date());
@@ -254,12 +274,12 @@
       base.cycleLength = cycle.length;
       base.nextPeriodStart = addDays(cycle.start, cycle.length);
 
-      base.predictedPeriod = !base.recordedPeriod && isWithin(today, cycle.periodStart, cycle.periodEnd);
+      base.predictedPeriod = allowForecast && !base.recordedPeriod && isWithin(today, cycle.periodStart, cycle.periodEnd);
 
       if (base.recordedPeriod) {
         base.phase = 'menstrual';
         base.phaseLabel = PHASE_LABEL.menstrual;
-      } else if (prof.fertileWindow !== false && isWithin(today, cycle.fertileStart, cycle.fertileEnd)) {
+      } else if (allowForecast && prof.fertileWindow !== false && isWithin(today, cycle.fertileStart, cycle.fertileEnd)) {
         base.phase = 'fertile';
         base.phaseLabel = PHASE_LABEL.fertile;
       } else if (today < cycle.fertileStart) {
@@ -270,7 +290,7 @@
         base.phaseLabel = PHASE_LABEL.luteal;
       }
 
-      base.fertile = prof.fertileWindow !== false && isWithin(today, cycle.fertileStart, cycle.fertileEnd);
+      base.fertile = allowForecast && prof.fertileWindow !== false && isWithin(today, cycle.fertileStart, cycle.fertileEnd);
       base.fertileStart = cycle.fertileStart;
 
       // a projected cycle that already should have started, but never did → late
@@ -312,9 +332,10 @@
   }
 
   /* ---------- calendar helpers ---------- */
-  /** every day state for a month — used by the calendar grid */
+  /** every day state for a month — used by the calendar grid — mode-aware */
   function monthStates(year, monthIndex, periods, profile) {
-    const t = buildTimeline(periods, profile, { future: 4 });
+    const allowForecast = isForecastAllowed(profile && profile.mode || 'period');
+    const t = buildTimeline(periods, profile, { future: allowForecast ? 4 : 0 });
     const s = t.stats;
     const out = [];
     const first = new Date(year, monthIndex, 1);
@@ -327,8 +348,8 @@
         return iso >= p.start && iso <= end;
       });
       const cycle = t.cycles.find((c) => iso >= c.start && iso <= c.end) || null;
-      const predicted = !rec && cycle && isWithin(iso, cycle.periodStart, cycle.periodEnd);
-      const fertile = (profile && profile.fertileWindow === false) ? false
+      const predicted = allowForecast && !rec && cycle && isWithin(iso, cycle.periodStart, cycle.periodEnd);
+      const fertile = !allowForecast ? false : (profile && profile.fertileWindow === false) ? false
         : !!cycle && isWithin(iso, cycle.fertileStart, cycle.fertileEnd);
       out.push({
         iso,
@@ -354,7 +375,7 @@
 
   return {
     DAY, MIN_CYCLE, MAX_CYCLE, DEFAULT_CYCLE, DEFAULT_PERIOD, LUTEAL,
-    ymd, parseISO, addDays, diffDays, clamp,
+    ymd, parseISO, addDays, diffDays, clamp, isForecastAllowed,
     normalisePeriods, stats, makeCycle, buildTimeline,
     dayInfo, monthStates, relativeDays, isWithin,
     PHASE_LABEL

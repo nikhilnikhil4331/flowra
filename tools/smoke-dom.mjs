@@ -1774,7 +1774,7 @@ console.log('\n— calendar notes —');
   w.FlowraApp.go('calendar');
   await wait(120);
   check('calendar note panel exists', () => !!q('#calNote') && !!q('#calNoteForm'));
-  check('calendar note textarea exists', () => !!q('#calNoteInput') && q('#calNoteInput').maxLength === 200);
+  check('calendar note textarea exists', () => !!q('#calNoteInput') && q('#calNoteInput').maxLength === 500);
   const iso = w.FlowraUI.view.selected;
   q('#calNoteInput').value = 'Period heavy, cramps';
   q('[data-act="save-cal-note"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));

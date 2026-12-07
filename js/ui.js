@@ -788,6 +788,30 @@
         <span class="sub">${Object.keys(store().moods).length} mood entries</span>
       </div>`;
 
+    // mode-aware banner
+    const mode = profile().mode || 'period';
+    const forecastsSuppressed = C.isForecastAllowed && !C.isForecastAllowed(mode);
+    if (forecastsSuppressed) {
+      const banner=document.getElementById('insightsModeBanner');
+      if(!banner){
+        const gridEl=document.getElementById('statGrid');
+        if(gridEl){
+          const b=document.createElement('div');
+          b.id='insightsModeBanner';
+          b.className='panel';
+          b.style.background='var(--sunken)';
+          b.style.padding='12px';
+          b.style.borderRadius='12px';
+          b.innerHTML=`<small><b>${mode==='pregnancy'?'Pregnancy':'Tracking without period'} mode:</b> forecasts, fertile window and late alerts are suppressed. Log moods, symptoms and wellness; bleeding predictions are hidden until mode is switched back.</small>`;
+          gridEl.after(b);
+        }
+      } else {
+        banner.hidden=false;
+      }
+    } else {
+      const banner=document.getElementById('insightsModeBanner');
+      if(banner) banner.hidden=true;
+    }
     // cycle length bars
     const chart = $('#cycleChart');
     if (!st.gaps.length) {
@@ -922,6 +946,8 @@
   function renderLateCard() {
     const card = $('#lateCard');
     if (!card) return;
+    const mode = profile().mode || 'period';
+    if (C.isForecastAllowed && !C.isForecastAllowed(mode)) { card.hidden = true; return; }
     const today = C.ymd(new Date());
     const info = infoFor(today);
     const late = info.recordedPeriod ? null : lateDays();
@@ -1110,6 +1136,61 @@
     el.addEventListener('click', (e) => {
       if (e.target === el || e.target.closest('.sheet-grab')) closeCare();
     });
+    const importFile=document.getElementById('importFile');
+    if(importFile){
+      importFile.addEventListener('change', async (e)=>{
+        const f=e.target.files && e.target.files[0];
+        if(!f) return;
+        try{
+          const text=await f.text();
+          const json=JSON.parse(text);
+          let preview=null;
+          try{ preview=S.previewImport(json); }catch(err){ throw new Error(err.message||'Invalid backup'); }
+          const box=document.getElementById('importPreview');
+          if(!box) return;
+          const counts=preview.counts;
+          const cur=preview.currentCounts;
+          const conf=preview.conflicts;
+          box.hidden=false;
+          box.innerHTML=`<strong>Restore preview (v${preview.version})</strong><br>
+            <small>Incoming: ${counts.periods} periods, ${counts.tracking} tracking days, ${counts.weights} weights, ${counts.bbt} BBT, ${counts.wellness} wellness — Current: ${cur.periods} periods, ${cur.tracking} tracking days</small><br>
+            ${conf.length?`<small style="color:#D3373F">Conflicts: ${conf.slice(0,3).join(', ')}${conf.length>3?' +'+(conf.length-3):''}</small><br>`:''}
+            <small>${json.version>=3?'Full-fidelity v3':'Legacy v2 — will backfill missing fields'}</small><br>
+            <div class="mini-actions" style="margin-top:8px"><button class="btn-mini accent" data-import-mode="merge">Merge (keep current + add)</button><button class="btn-mini" data-import-mode="replace">Replace (overwrite)</button><button class="btn-mini" data-import-mode="cancel">Cancel</button></div>
+            <small class="sub">Replace only applies after validation and successful write — draft preserved on failure.</small>`;
+          box.dataset.pending=encodeURIComponent(text);
+        }catch(err){
+          toast('Import failed: '+(err.message||err));
+        }finally{
+          e.target.value='';
+        }
+      });
+      // handle preview actions
+      document.addEventListener('click', (ev)=>{
+        const btn=ev.target.closest('[data-import-mode]');
+        if(!btn) return;
+        const mode=btn.dataset.importMode;
+        const box=document.getElementById('importPreview');
+        if(mode==='cancel'){ if(box) box.hidden=true; return; }
+        try{
+          const pending=box && box.dataset.pending ? decodeURIComponent(box.dataset.pending) : null;
+          if(!pending) return;
+          const json=JSON.parse(pending);
+          const before=JSON.parse(JSON.stringify(S.get()));
+          const res=S.importData(json, {mode});
+          // S.importData returns {state, preview} and already tried save, throws on fail
+          if(box) box.hidden=true;
+          renderAll();
+          refreshReminderSchedule();
+          toast(mode==='merge'?'Merge completed':'Restore completed — replaced');
+        }catch(err){
+          // ensure state not corrupted — already rolled back in store
+          toast('Restore failed: '+(err.message||err)+' — draft preserved');
+          const box2=document.getElementById('importPreview');
+          if(box2) box2.hidden=true;
+        }
+      });
+    }
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && el.classList.contains('is-open')) { e.stopPropagation(); closeCare(); }
     }, true);
@@ -1118,18 +1199,38 @@
   function saveSheet() {
     const date = view.sheetDate;
     const d = view.sheetDraft;
-    S.update((s) => {
-      if (d.flow) s.flow[date] = d.flow; else delete s.flow[date];
-      if (d.symptoms.length) s.symptoms[date] = [...d.symptoms]; else delete s.symptoms[date];
-      if (d.mood) s.moods[date] = d.mood; else delete s.moods[date];
-      if (d.note.trim()) s.notes[date] = d.note.trim().slice(0, 500); else delete s.notes[date];
+    // keep draft copy for recovery if save fails
+    const draftCopy = JSON.parse(JSON.stringify(d));
+    const beforeSnap = JSON.parse(JSON.stringify(S.get()));
+    S.update((st) => {
+      // flow canonical via tracking
+      if (d.flow) { st.flow[date] = d.flow; const day=st.tracking[date]||(st.tracking[date]={}); day.period_flow=[d.flow]; }
+      else { delete st.flow[date]; if(st.tracking[date]) { delete st.tracking[date].period_flow; if(!Object.keys(st.tracking[date]).length) delete st.tracking[date]; } }
+      if (d.symptoms.length) st.symptoms[date] = [...d.symptoms]; else delete st.symptoms[date];
+      if (d.mood) st.moods[date] = d.mood; else delete st.moods[date];
+      if (d.note.trim()) { st.notes[date] = d.note.trim().slice(0, 500); const day=st.tracking[date]||(st.tracking[date]={}); day.dailyNote = st.notes[date]; }
+      else { delete st.notes[date]; if(st.tracking[date]) { delete st.tracking[date].dailyNote; if(!Object.keys(st.tracking[date]).length) delete st.tracking[date]; } }
 
       const w = {};
       if (d.water > 0) w.water = d.water;
       if (d.sleep != null && d.sleep > 0) w.sleep = d.sleep;
       if (d.energy) w.energy = d.energy;
-      if (Object.keys(w).length) s.wellness[date] = w; else delete s.wellness[date];
+      if (Object.keys(w).length) st.wellness[date] = w; else delete st.wellness[date];
+      // sync sleep_hours canonical
+      if (w.sleep != null) { const day=st.tracking[date]||(st.tracking[date]={}); day.sleep_hours=w.sleep; }
+      else if(st.tracking[date]) { delete st.tracking[date].sleep_hours; if(!Object.keys(st.tracking[date]).length) delete st.tracking[date]; }
     });
+    const ok = S.save();
+    if (ok === false) {
+      // restore before state but preserve draft in UI (view.sheetDraft already has draftCopy)
+      S.update(st=> { Object.keys(beforeSnap).forEach(k=> st[k]=beforeSnap[k]); });
+      // keep sheet open with draft
+      view.sheetDraft = draftCopy;
+      renderSheetChips(); renderSheetWellness(); document.querySelector('#sheetNote').value = draftCopy.note;
+      toast('Could not save — storage may be full. Draft preserved, try again.', { duration: 5000 });
+      // keep sheet open
+      return;
+    }
     closeSheet();
     renderAll();
     refreshReminderSchedule();
@@ -1144,11 +1245,15 @@
       symptoms: store().symptoms[date],
       mood: store().moods[date],
       note: store().notes[date],
+      trackingNote: (store().tracking[date] && store().tracking[date].dailyNote) || null,
       wellness: store().wellness[date]
     };
     S.update((s) => {
-      delete s.flow[date]; delete s.symptoms[date]; delete s.moods[date]; delete s.notes[date];
+      delete s.flow[date]; delete s.symptoms[date]; delete s.moods[date];
+      delete s.notes[date];
+      if (s.tracking[date]) { delete s.tracking[date].dailyNote; if(!Object.keys(s.tracking[date]).length) delete s.tracking[date]; }
       delete s.wellness[date];
+      if (s.tracking[date]) { delete s.tracking[date].sleep_hours; if(!Object.keys(s.tracking[date]).length) delete s.tracking[date]; }
     });
     view.sheetDraft = { flow: null, symptoms: [], mood: null, note: '', water: 0, sleep: null, energy: null };
     renderSheetChips();
@@ -2047,8 +2152,13 @@
         }
         if (act === 'export') {
           const how = S.exportFile();
-          if (how === 'clipboard') return;          // store.toast explains the copy
-          toast(how ? 'Export ready' : 'Export is blocked on this device');
+          if (how === 'clipboard') return;
+          toast(how ? 'Export ready (v3 full backup)' : 'Export is blocked on this device');
+          return;
+        }
+        if (act === 'import-trigger') {
+          const inp=document.getElementById('importFile');
+          if(inp) inp.click();
           return;
         }
         if (act === 'toggle-fertile') {
@@ -2069,16 +2179,17 @@
             if (perm === 'default') {
               requestNotificationPermission();
             }
-            S.update((s) => { s.profile.notifications = true; });
+            S.update((s) => { s.profile.notifications = true; s.reminders.enabled = true; });
             scheduleNativeDaily(true);
           } else {
-            S.update((s) => { s.profile.notifications = false; });
+            S.update((s) => { s.profile.notifications = false; s.reminders.enabled = false; });
             scheduleNativeDaily(false);
           }
           renderSettings();
           renderReminderPlan();
           renderNotifyStatus();
           renderNotifyBanner();
+          refreshReminderSchedule();
           feedback('toggle');
           toast(profile().notifications ? 'Reminders on — previews stay discreet' : 'Reminders off');
           return;
@@ -2210,26 +2321,40 @@
         if (act === 'save-cal-note') {
           const iso = view.selected;
           const input = $('#calNoteInput');
-          const val = input ? input.value.trim().slice(0,200) : '';
-          S.update((st)=> {
-            if (val) st.notes[iso] = val;
-            else delete st.notes[iso];
-          });
+          const raw = input ? input.value : '';
+          // Unified: use store's single note path (500 chars, both notes & tracking)
+          const val = raw ? raw.trim().slice(0,500) : '';
+          const before = S.get().notes[iso] || null;
+          const beforeTrack = (S.get().tracking[iso] && S.get().tracking[iso].dailyNote) || null;
+          const ok = val ? S.setDailyNote(iso, val) : S.setNote(iso, '');
+          // setNote/setDailyNote already writes both copies; but ensure failure preserves input
+          if (ok === false) {
+            toast('Could not save — storage may be full. Draft preserved.', { duration: 4000 });
+            // keep input text as user typed (preserve draft)
+            return;
+          }
           feedback('save');
           renderCalNote();
           renderCalendar();
           renderHistory();
+          renderInsights();
           toast(val ? 'Note saved' : 'Note hata diya');
           return;
         }
         if (act === 'clear-cal-note') {
           const iso = view.selected;
-          S.update((st)=> { delete st.notes[iso]; });
+          const ok = S.setNote(iso, '');
+          if (ok === false) {
+            toast('Could not clear — storage may be full.', { duration: 4000 });
+            return;
+          }
           const input = $('#calNoteInput');
           if (input) input.value = '';
           feedback('close');
           renderCalNote();
           renderCalendar();
+          renderHistory();
+          renderInsights();
           toast('Note hata diya');
           return;
         }
@@ -2313,11 +2438,7 @@
     if (reminderTime) {
       reminderTime.addEventListener('change', () => {
         const [h, m] = (reminderTime.value || '20:00').split(':').map(Number);
-        S.update((st) => {
-          st.profile.reminderHour = C.clamp(Number.isFinite(h) ? h : 20, 0, 23);
-          st.profile.reminderMinute = C.clamp(Number.isFinite(m) ? m : 0, 0, 59);
-        });
-        refreshReminderSchedule();
+        setReminderTime(h,m);
         renderSettings();
         feedback('save');
         toast(`Reminders will arrive at ${clockLabel()}`);
@@ -3104,12 +3225,31 @@
   const NOTE_PLAN_SLOTS = 4;
 
   function reminderClock() {
+    // Unified: detailed reminders.time (HH:MM) is single source; fallback to legacy profile hour/minute
+    const t = store().reminders && store().reminders.time;
+    if (t && /^\d{2}:\d{2}$/.test(t)) {
+      const [hh, mm] = t.split(':').map(Number);
+      return { hour: C.clamp(hh,0,23), minute: C.clamp(mm,0,59) };
+    }
     const h = Number(profile().reminderHour);
     const m = Number(profile().reminderMinute);
     return {
       hour: Number.isFinite(h) ? C.clamp(Math.round(h), 0, 23) : 20,
       minute: Number.isFinite(m) ? C.clamp(Math.round(m), 0, 59) : 0
     };
+  }
+  function setReminderTime(h,m){
+    const hh = C.clamp(Math.round(Number(h)),0,23);
+    const mm = C.clamp(Math.round(Number(m)),0,59);
+    const str = String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+    S.update(st=>{
+      st.reminders.time = str;
+      st.reminders.enabled = st.profile.notifications !== false ? true : st.reminders.enabled;
+      st.profile.reminderHour = hh;
+      st.profile.reminderMinute = mm;
+    });
+    refreshReminderSchedule();
+    return str;
   }
 
   const clockLabel = () => {
@@ -3122,6 +3262,8 @@
      three estimated cycle starts. Estimates only — never a promise, and the copy
      never names what it is (a lock screen should stay boring). */
   function upcomingReminders(count) {
+    const mode = profile().mode || 'period';
+    if (C.isForecastAllowed && !C.isForecastAllowed(mode)) return [];
     const today = C.ymd(new Date());
     const info = infoFor(today);
     const out = [];
@@ -3362,6 +3504,19 @@
      advertise a cycle. */
   function dueReminder() {
     if (profile().notifications !== true) return null;
+    const mode = profile().mode || 'period';
+    if (C.isForecastAllowed && !C.isForecastAllowed(mode)) {
+      // only allow daily check-in in pregnancy/tracking, suppress period alerts
+      const now2 = new Date();
+      const today2 = C.ymd(now2);
+      const hour2 = now2.getHours();
+      const logged2 = store().flow[today2] || (store().symptoms[today2] || []).length ||
+        store().moods[today2] || (store().wellness[today2] && Object.keys(store().wellness[today2]).length);
+      if (!logged2 && hour2 >= reminderClock().hour && !reminderDone(today2, 'daily')) {
+        return { kind: 'daily', title: 'Flowra', body: 'Two quiet minutes to note how today felt.' };
+      }
+      return null;
+    }
     const now = new Date();
     const today = C.ymd(now);
     const info = infoFor(today);
