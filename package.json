@@ -33,7 +33,7 @@
     "android:open": "cap open android"
   },
   "devDependencies": {
-    "@capacitor/cli": "^7.6.11",
+    "@capacitor/cli": "^9.2.1",
     "jsdom": "^31.0.1"
   },
   "engines": {
